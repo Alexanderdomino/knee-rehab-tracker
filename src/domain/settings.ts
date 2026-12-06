@@ -1,4 +1,4 @@
-import { MY_BODYWEIGHT_EXERCISES, MY_WENDLER, PUSH_531, PUSH_BBB } from './myProgram';
+import { BODYWEIGHT_EXERCISES_BY_VERSION, MY_BODYWEIGHT_EXERCISES, MY_WENDLER, PULL_BACK, PUSH_531, PUSH_BBB } from './myProgram';
 import type { ActivityType, Settings, Zone } from './types';
 import { validateWendler } from './wendler';
 
@@ -38,7 +38,7 @@ export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
   { id: 'rehab', name: 'Knee rehab / strength', kind: 'strength', kneeFactor: 1 },
   PUSH_531,
   PUSH_BBB,
-  PULL,
+  PULL_BACK,
   LEGS,
   { id: 'cycling', name: 'Cycling', kind: 'cardio', kneeFactor: 1 },
   ROWING,
@@ -53,9 +53,9 @@ export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
  * Current version of the default activity-type list.
  * 2 = knee factors + Kitesurfing, 3 = Rowing machine, 4 = Push / Pull / Legs days
  * and knee factors on strength activities, 5 = the two push days of the 5/3/1
- * program (see myProgram.ts).
+ * program (see myProgram.ts), 6 = the back (pull) day.
  */
-export const TYPES_VERSION = 5;
+export const TYPES_VERSION = 6;
 
 const matches = (re: RegExp) => (t: Pick<ActivityType, 'id' | 'name'>) => re.test(t.id) || re.test(t.name);
 const isKite = matches(/kite/i);
@@ -130,6 +130,18 @@ export function migrateActivityTypes(types: ActivityType[], fromVersion: number)
       out.splice(after + 1, 0, { ...PUSH_BBB });
     }
   }
+  if (fromVersion < 6) {
+    // The generic "Pull day" becomes the back day with its template.
+    const i = out.findIndex((t) => t.id === PULL_BACK.id);
+    if (i < 0) {
+      const after = Math.max(out.findIndex((t) => t.id === PUSH_BBB.id), out.findIndex((t) => t.id === PUSH_531.id));
+      out.splice(after + 1, 0, { ...PULL_BACK });
+    } else if (out[i].name === PULL.name) {
+      out[i] = { ...PULL_BACK, kneeFactor: out[i].kneeFactor ?? PULL_BACK.kneeFactor };
+    } else if (!out[i].template) {
+      out[i] = { ...out[i], template: PULL_BACK.template };
+    }
+  }
   return out;
 }
 
@@ -164,11 +176,17 @@ export function withDefaults(partial: Partial<Settings> | undefined | null): Set
     merged.activityTypes = migrateActivityTypes(merged.activityTypes, Number(known.typesVersion) || 1);
   }
   const storedVersion = Number(known.typesVersion) || 1;
-  if (storedVersion < 5 && Array.isArray(partial?.activityTypes)) {
+  if (Array.isArray(partial?.activityTypes)) {
     // Set up the 5/3/1 program once for existing users.
-    if (!known.wendler) merged.wendler = MY_WENDLER;
-    const bw = Array.isArray(known.bodyweightExercises) ? known.bodyweightExercises : [];
-    merged.bodyweightExercises = [...bw, ...MY_BODYWEIGHT_EXERCISES.filter((n) => !bw.some((b) => b.toLowerCase() === n.toLowerCase()))];
+    if (storedVersion < 5 && !known.wendler) merged.wendler = MY_WENDLER;
+    // Bodyweight exercises introduced by later versions (e.g. Pull-ups in v6), added once.
+    const toAdd = Object.entries(BODYWEIGHT_EXERCISES_BY_VERSION)
+      .filter(([v]) => storedVersion < Number(v))
+      .flatMap(([, names]) => names);
+    if (toAdd.length) {
+      const bw = Array.isArray(known.bodyweightExercises) ? known.bodyweightExercises : [];
+      merged.bodyweightExercises = [...bw, ...toAdd.filter((n) => !bw.some((b) => b.toLowerCase() === n.toLowerCase()))];
+    }
   }
   if (merged.wendler) merged.wendler = { ...MY_WENDLER, ...merged.wendler };
   merged.typesVersion = TYPES_VERSION;

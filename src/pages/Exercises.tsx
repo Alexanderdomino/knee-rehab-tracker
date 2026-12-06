@@ -33,7 +33,7 @@ export function Exercises() {
       <div>
         <PageHeader title="Exercises" />
         <p className="card text-stone-600 dark:text-stone-400">
-          No exercises yet. Log a strength session (e.g. Push day, Pull day or Legs day) and every exercise shows up here with its history.
+          No exercises yet. Log a strength session (e.g. a push, pull or legs day) and every exercise shows up here with its history.
         </p>
       </div>
     )
