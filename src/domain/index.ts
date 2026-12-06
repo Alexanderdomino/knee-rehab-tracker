@@ -7,3 +7,5 @@ export * from './aggregate';
 export * from './guidance';
 export * from './csv';
 export * from './exercises';
+export * from './wendler';
+export * from './myProgram';
