@@ -98,7 +98,7 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
 
 - **Strength load** = tonnage in kg (Σ sets × reps × kg) × the activity's **knee-load factor**. The raw tonnage is shown as *volume*
   (everything you lifted); only the knee-weighted part feeds the guidance. Defaults: **Knee rehab / strength 1, Legs day 1, Push day 0,
-  Pull day 0** (built in), so a push/pull/legs split is logged in full without upper-body days setting off knee warnings. Raise Pull day
+  Pull – back 0** (built in), so a push/pull/legs split is logged in full without upper-body days setting off knee warnings. Raise Pull day
   (e.g. 0.5) if it includes deadlifts or RDLs. Heavier work counts for more on its own: a Romanian deadlift at 3 × 8 @ 60 kg (1,440 kg)
   outweighs a light accessory exercise. **Isometric holds** log seconds instead of reps and count *seconds ÷ 3* as reps, so 4 × 45 s @ 20 kg =
   4 × 15 × 20 = 1,200 kg.
@@ -124,7 +124,8 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
   fills these in (with an estimated 1RM once you enter the AMRAP reps, Epley); saving it moves to the next week, and after the
   last week a new cycle starts with 1RM + 2.5 kg. The BBB day gets 5 × 10 at 55% of the training max. Everything is editable, and
   the week can be set back (e.g. after being ill). The owner's program (two push days, bench 1RM 135 kg, next week = 3s) is the
-  default and is added once to an existing settings doc — see `src/domain/myProgram.ts`.
+  default and is added once to an existing settings doc — see `src/domain/myProgram.ts`, which also holds the back day
+  (*Pull – back*: pull-ups, wide grip row, single-arm lat row, incline bicep curl, bicep machine, hanging knee raise).
 - **Templates:** an activity can carry a template of exercises, used when it has no previous session yet.
 - **Exercises tab:** pick any exercise (grouped by name, so "Bench presses" = "Bench press") to see its best set, a heaviest-set-per-session
   chart and every session with all its sets and volume. Stats also shows weekly training volume per day and per exercise.

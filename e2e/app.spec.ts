@@ -385,3 +385,25 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   await expect(page.getByTestId('week-volume').first()).toHaveText('7,589')
   await expect(page.getByTestId('week-strength').first()).toHaveText('0')
 })
+
+test('back day is prefilled from the training notes', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('button', { name: 'Pull – back', exact: true }).click()
+  await expect(page.getByTestId('exercise-row')).toHaveCount(6)
+  await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Pull-ups')
+  await expect(page.getByLabel('Exercise 1 uses body weight')).toBeChecked()
+  await expect(page.getByLabel('Exercise 1 set 1 reps')).toHaveValue('12')
+  await expect(page.getByLabel('Exercise 1 set 2 kg')).toHaveValue('20')
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Wide grip row')
+  await expect(page.getByLabel('Exercise 2 set 1 kg')).toHaveValue('72')
+  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Single-arm lat row')
+  await expect(page.getByLabel('Exercise 4 name')).toHaveValue('Incline bicep curl')
+  await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Bicep machine (seat 5)')
+  await expect(page.getByLabel('Exercise 6 name')).toHaveValue('Hanging knee raise')
+  // pull-ups 240 (body weight not set) + rows 2,160 + 2,040 + curls 280 + machine 684
+  await expect(page.getByTestId('form-load')).toHaveText('5,404 kg')
+  await expect(page.getByTestId('wendler-banner')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save session' }).click()
+  await expect(page.getByTestId('entry-list')).toContainText('Pull – back')
+  await expect(page.getByTestId('entry-list')).toContainText('Pull-ups 12, 6 @ 20 kg, 6 @ 20 kg') // "@ BW" appears once body weight is set
+})

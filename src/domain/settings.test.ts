@@ -27,7 +27,7 @@ describe('default activity types', () => {
     const factors = Object.fromEntries(DEFAULT_ACTIVITY_TYPES.filter((t) => t.kind === 'cardio').map((t) => [t.id, t.kneeFactor]));
     expect(factors).toEqual({ cycling: 1, rowing: 1.2, running: 1.5, walking: 0.5, kitesurfing: 2, sport: 1.5, other: 1 });
     const strength = Object.fromEntries(DEFAULT_ACTIVITY_TYPES.filter((t) => t.kind === 'strength').map((t) => [t.name, t.kneeFactor]));
-    expect(strength).toEqual({ 'Knee rehab / strength': 1, 'Push 1 – 5/3/1 bench': 0, 'Push 2 – BBB bench': 0, 'Pull day': 0, 'Legs day': 1 });
+    expect(strength).toEqual({ 'Knee rehab / strength': 1, 'Push 1 – 5/3/1 bench': 0, 'Push 2 – BBB bench': 0, 'Pull – back': 0, 'Legs day': 1 });
   });
 
   it('default factor by id, then by name, else 1', () => {
@@ -74,7 +74,7 @@ describe('withDefaults migration of stored settings', () => {
       ['kitesurfing-x1y2z', 'Kite surfing', 2],
       ['push', 'Push 1 – 5/3/1 bench', 0],
       ['push-bbb', 'Push 2 – BBB bench', 0],
-      ['pull', 'Pull day', 0],
+      ['pull', 'Pull – back', 0],
       ['legs', 'Legs day', 1],
     ]);
   });
@@ -113,21 +113,56 @@ describe('withDefaults migration of stored settings', () => {
     ]);
   });
 
-  it('a list saved at version 4 gets the two 5/3/1 push days once; version 5 is left alone', () => {
+  it('a list saved at version 4 gets the 5/3/1 push days and the back day once; version 6 is left alone', () => {
     const v4 = [
       { id: 'rehab', name: 'Knee rehab / strength', kind: 'strength' as const, kneeFactor: 1 },
       { id: 'push', name: 'Push day', kind: 'strength' as const, kneeFactor: 0 },
     ];
     const s = withDefaults({ activityTypes: v4, typesVersion: 4 });
-    expect(s.activityTypes.map((t) => t.name)).toEqual(['Knee rehab / strength', 'Push 1 – 5/3/1 bench', 'Push 2 – BBB bench']);
+    expect(s.activityTypes.map((t) => t.name)).toEqual(['Knee rehab / strength', 'Push 1 – 5/3/1 bench', 'Push 2 – BBB bench', 'Pull – back']);
     expect(s.activityTypes[1].template?.map((x) => x.name)).toEqual([
       'Bench press (5/3/1)', 'Seated DB shoulder press', 'Partial rep dips', 'Lat raise', 'Straight bar pushdown',
     ]);
     expect(s.activityTypes[2].template?.[1]).toMatchObject({ name: 'Low incline DB press', setDetails: [{ reps: 8, loadKg: 24 }, { reps: 6, loadKg: 24 }] });
     expect(s.wendler).toMatchObject({ lift: 'Bench press', oneRepMax: 135, week: 2, mainActivityId: 'push', bbbActivityId: 'push-bbb' });
     expect(s.bodyweightExercises).toContain('Partial rep dips');
-    const v5 = [v4[0]];
-    expect(withDefaults({ activityTypes: v5, typesVersion: 5 }).activityTypes).toEqual(v5);
+    const v6 = [v4[0]];
+    expect(withDefaults({ activityTypes: v6, typesVersion: 6 }).activityTypes).toEqual(v6);
+  });
+
+  it('a list saved at version 5 gets the back day (template) and Pull-ups as a bodyweight exercise', () => {
+    const v5 = [
+      { id: 'push', name: 'Push 1 – 5/3/1 bench', kind: 'strength' as const, kneeFactor: 0 },
+      { id: 'push-bbb', name: 'Push 2 – BBB bench', kind: 'strength' as const, kneeFactor: 0 },
+      { id: 'pull', name: 'Pull day', kind: 'strength' as const, kneeFactor: 0 },
+    ];
+    const s = withDefaults({ activityTypes: v5, typesVersion: 5, bodyweightExercises: ['Partial rep dips'] });
+    expect(s.activityTypes.map((t) => t.name)).toEqual(['Push 1 – 5/3/1 bench', 'Push 2 – BBB bench', 'Pull – back']);
+    expect(s.activityTypes[2].template?.map((x) => x.name)).toEqual([
+      'Pull-ups', 'Wide grip row', 'Single-arm lat row', 'Incline bicep curl', 'Bicep machine (seat 5)', 'Hanging knee raise',
+    ]);
+    expect(s.activityTypes[2].template?.[0].setDetails).toEqual([
+      { reps: 12, loadKg: 0, holdSec: null },
+      { reps: 6, loadKg: 20, holdSec: null },
+      { reps: 6, loadKg: 20, holdSec: null },
+    ]);
+    expect(s.bodyweightExercises).toEqual(['Partial rep dips', 'Pull-ups']);
+    expect(s.wendler).toMatchObject({ oneRepMax: 135 }); // the 5/3/1 setup is not re-applied
+  });
+
+  it('a renamed pull day keeps its name and gets the template; a missing one is added after the push days', () => {
+    const renamed = withDefaults({ activityTypes: [{ id: 'pull', name: 'Back', kind: 'strength' as const, kneeFactor: 0.3 }], typesVersion: 5 });
+    expect(renamed.activityTypes[0]).toMatchObject({ name: 'Back', kneeFactor: 0.3 });
+    expect(renamed.activityTypes[0].template).toHaveLength(6);
+    const missing = withDefaults({
+      activityTypes: [
+        { id: 'push', name: 'Push 1 – 5/3/1 bench', kind: 'strength' as const, kneeFactor: 0 },
+        { id: 'push-bbb', name: 'Push 2 – BBB bench', kind: 'strength' as const, kneeFactor: 0 },
+        { id: 'legs', name: 'Legs day', kind: 'strength' as const, kneeFactor: 1 },
+      ],
+      typesVersion: 5,
+    });
+    expect(missing.activityTypes.map((t) => t.id)).toEqual(['push', 'push-bbb', 'pull', 'legs']);
   });
 
   it('keeps a renamed push day (adds the template) and an existing 5/3/1 program', () => {
@@ -137,7 +172,7 @@ describe('withDefaults migration of stored settings', () => {
     expect(s.activityTypes[0]).toMatchObject({ name: 'Push A' });
     expect(s.activityTypes[0].template).toHaveLength(5);
     expect(s.wendler).toMatchObject({ oneRepMax: 140, week: 3 });
-    expect(s.bodyweightExercises).toEqual(['partial rep dips']);
+    expect(s.bodyweightExercises).toEqual(['partial rep dips', 'Pull-ups']);
   });
 
   it('a 5/3/1 program switched off (null) at version 5 stays off', () => {
@@ -157,7 +192,7 @@ describe('withDefaults migration of stored settings', () => {
 
 describe('body weight settings', () => {
   it('default to unset with no exercises and sanitise stored values', () => {
-    expect(withDefaults(null)).toMatchObject({ bodyweightKg: null, bodyweightExercises: ['Partial rep dips'] });
+    expect(withDefaults(null)).toMatchObject({ bodyweightKg: null, bodyweightExercises: ['Partial rep dips', 'Pull-ups'] });
     expect(withDefaults({ bodyweightKg: 80, bodyweightExercises: ['BSS'] })).toMatchObject({ bodyweightKg: 80, bodyweightExercises: ['BSS'] });
     expect(withDefaults({ bodyweightKg: 0 } as never).bodyweightKg).toBeNull();
   });

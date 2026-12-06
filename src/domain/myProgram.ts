@@ -67,4 +67,30 @@ export const MY_WENDLER: WendlerProgram = {
   bbbActivityId: PUSH_BBB.id,
 };
 
-export const MY_BODYWEIGHT_EXERCISES = ['Partial rep dips'];
+/**
+ * Pull day: back + biceps. Starts from the last complete line of each exercise
+ * in the notes. Pull-ups: a bodyweight warm-up set of 12, then two sets with
+ * 20 kg added (the last line, "24:", was not finished).
+ */
+export const PULL_BACK: ActivityType = {
+  id: 'pull',
+  name: 'Pull – back',
+  kind: 'strength',
+  kneeFactor: 0,
+  template: [
+    ex('Pull-ups', [[12, 0], [6, 20], [6, 20]]),
+    ex('Wide grip row', [[10, 72], [10, 72], [10, 72]]),
+    ex('Single-arm lat row', [[10, 68], [10, 68], [10, 68]]),
+    ex('Incline bicep curl', [[9, 17.5], [7, 17.5]]),
+    ex('Bicep machine (seat 5)', [[8, 36], [6, 36], [5, 36]]),
+    ex('Hanging knee raise', [[10, 0], [6, 0], [6, 0]]),
+  ],
+};
+
+/** Bodyweight exercises added to the settings in each activity-types version. */
+export const BODYWEIGHT_EXERCISES_BY_VERSION: Record<number, string[]> = {
+  5: ['Partial rep dips'],
+  6: ['Pull-ups'],
+};
+
+export const MY_BODYWEIGHT_EXERCISES = Object.values(BODYWEIGHT_EXERCISES_BY_VERSION).flat();
