@@ -9,8 +9,9 @@ export interface ActivityType {
   name: string;
   kind: ActivityKind;
   /**
-   * Cardio only: how hard this activity is on the knee per minute, relative to
-   * cycling (1.0). Cardio load = minutes × factor. Defaults per activity.
+   * How much this activity loads the knee. Cardio: per minute, relative to
+   * cycling (1.0); cardio load = minutes × factor. Strength: knee load =
+   * tonnage × factor (Legs 1, Push/Pull 0). 0 = logged but not counted as knee load.
    */
   kneeFactor?: number;
 }

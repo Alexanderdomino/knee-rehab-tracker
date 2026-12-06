@@ -22,8 +22,13 @@ export interface DailyPoint {
   painLogged: boolean;
   /** Highest next-morning pain recorded for entries on this day (i.e. felt the following morning). */
   nextMorningPain: number | null;
-  /** Strength load: tonnage in kg (sets × reps × kg; holds count seconds ÷ 3 as reps). */
+  /**
+   * Knee strength load in kg: tonnage (sets × reps × kg; holds count seconds ÷ 3
+   * as reps) × the activity's knee-load factor. Used by the guidance.
+   */
   strengthLoad: number;
+  /** Training volume: raw tonnage of all strength work in kg, whatever it loads. */
+  strengthVolume: number;
   /** Cardio load in knee-minutes: Σ minutes × activity knee-load factor. */
   cardioLoad: number;
   /** Raw cardio minutes (unweighted). */
@@ -32,8 +37,10 @@ export interface DailyPoint {
   entryCount: number;
   /** Cardio load (knee-minutes) per activity name. */
   cardioByType: Record<string, number>;
-  /** Strength tonnage per exercise name. */
+  /** Training volume (raw tonnage, kg) per exercise name. */
   tonnageByExercise: Record<string, number>;
+  /** Training volume (raw tonnage, kg) per strength activity name, e.g. Push day. */
+  volumeByActivity: Record<string, number>;
   swelling: Swelling | null;
   entries: Entry[];
 }
@@ -69,12 +76,14 @@ export function emptyPoint(date: ISODate): DailyPoint {
     painLogged: false,
     nextMorningPain: null,
     strengthLoad: 0,
+    strengthVolume: 0,
     cardioLoad: 0,
     cardioMinutes: 0,
     distanceKm: 0,
     entryCount: 0,
     cardioByType: {},
     tonnageByExercise: {},
+    volumeByActivity: {},
     swelling: null,
     entries: [],
   };
@@ -118,11 +127,15 @@ export function buildDailySeries(
     p.logged = true;
     p.entryCount += 1;
     if (e.kind === 'strength') {
+      const factor = entryKneeFactor(e, ctx?.activityTypes);
+      const activity = e.activityName || e.activityTypeId;
       for (const x of e.exercises ?? []) {
         const t = exerciseTonnage(x, ctx);
-        p.strengthLoad += t;
+        p.strengthVolume += t;
+        p.strengthLoad += t * factor;
         const name = x.name?.trim() || 'Exercise';
         p.tonnageByExercise[name] = (p.tonnageByExercise[name] ?? 0) + t;
+        p.volumeByActivity[activity] = (p.volumeByActivity[activity] ?? 0) + t;
       }
     } else {
       const load = cardioLoad(e, entryKneeFactor(e, ctx?.activityTypes));

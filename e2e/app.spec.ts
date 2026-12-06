@@ -168,9 +168,9 @@ test('log pain and sessions, edit, review history & stats, change a threshold, e
   expect(csv[0]).toMatch(/^date,logged,daily_pain/)
   expect(csv).toHaveLength(1 + 4)
   expect(csv[1]).toMatch(new RegExp(`^${threeDaysAgo},yes,1,daily,0,`))
-  expect(csv[2]).toMatch(new RegExp(`^${twoDaysAgo},no,0,not_logged,0,0,0,0,0,`))
-  expect(csv[3]).toMatch(new RegExp(`^${yesterday},yes,0,not_logged,0,30,15,0,1,Walking,`))
-  expect(csv[4]).toMatch(new RegExp(`^${today},yes,3,daily,0,60,60,15,1,Cycling,2,`))
+  expect(csv[2]).toMatch(new RegExp(`^${twoDaysAgo},no,0,not_logged,0,0,0,0,0,0,`))
+  expect(csv[3]).toMatch(new RegExp(`^${yesterday},yes,0,not_logged,0,0,30,15,0,1,Walking,`))
+  expect(csv[4]).toMatch(new RegExp(`^${today},yes,3,daily,0,0,60,60,15,1,Cycling,2,`))
 })
 
 test('strength session with an isometric hold, validation and dark mode', async ({ page }) => {
@@ -263,7 +263,7 @@ test('kitesurfing is built in and weighted by its knee-load factor', async ({ pa
   await expect(page.getByLabel('Walking knee-load factor')).toHaveValue('0.5')
   await factor.fill('9')
   await page.getByTestId('save-settings').click()
-  await expect(page.getByRole('alert')).toContainText('Knee-load factor for Kitesurfing must be 0.1–5')
+  await expect(page.getByRole('alert')).toContainText('Knee-load factor for Kitesurfing must be 0–5')
   await factor.fill('2.5')
   await page.getByTestId('save-settings').click()
   await expect(page.getByText('Settings saved')).toBeVisible()
@@ -317,3 +317,59 @@ test('bodyweight exercises count body weight, for past sessions too', async ({ p
   await expect(page.getByLabel('Exercise 1 uses body weight')).toBeChecked()
   await expect(page.getByTestId('form-load')).toHaveText('2,500 kg') // 10×90 + 10×80 + 10×80
 })
+
+test('push / pull / legs: log days, start from the last session, track exercise progress', async ({ page }) => {
+  await signIn(page)
+  const list = page.getByTestId('entry-list')
+
+  // Push day: bench press with different weights per set. Logged as volume, not knee load.
+  await page.getByRole('button', { name: 'Push day', exact: true }).click()
+  await page.getByLabel('Exercise 1 name').fill('Bench press')
+  for (const [n, reps, kg] of [[1, '8', '60'], [2, '8', '62.5'], [3, '6', '65']] as const) {
+    await page.getByLabel(`Exercise 1 set ${n} reps`).fill(reps)
+    await page.getByLabel(`Exercise 1 set ${n} kg`).fill(kg)
+  }
+  await expect(page.getByTestId('form-load')).toHaveText('1,370 kg') // 480 + 500 + 390
+  await expect(page.getByTestId('form-load-detail')).toHaveText('Knee load 0 kg (× 0)')
+  await page.getByRole('button', { name: 'Save session' }).click()
+  await expect(list).toContainText('Push day')
+  await expect(list).toContainText('Bench press 8 @ 60 kg, 8 @ 62.5 kg, 6 @ 65 kg')
+  await expect(list).toContainText('1,370')
+
+  // Legs day counts as knee load (factor 1): no detail line
+  await page.getByRole('button', { name: 'Legs day', exact: true }).click()
+  await page.getByLabel('Exercise 1 name').fill('Squat')
+  await page.getByLabel('Exercise 1 set 1 kg').fill('40')
+  await page.getByLabel('Exercise 1 set 2 kg').fill('40')
+  await page.getByLabel('Exercise 1 set 3 kg').fill('40')
+  await expect(page.getByTestId('form-load')).toHaveText('1,200 kg')
+  await expect(page.getByTestId('form-load-detail')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save session' }).click()
+  await expect(list.getByTestId('entry-row')).toHaveCount(2)
+
+  // The next Push day starts from the last one: same exercise and sets, ready to adjust
+  await page.getByRole('button', { name: 'Push day', exact: true }).click()
+  await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press')
+  await expect(page.getByLabel('Exercise 1 set 3 kg')).toHaveValue('65')
+  await page.getByLabel('Exercise 1 set 3 kg').fill('67.5')
+  await page.getByRole('button', { name: 'Save session' }).click()
+  await expect(list.getByTestId('entry-row')).toHaveCount(3)
+
+  // Exercises tab: history and best set of bench press
+  await nav(page, 'Exercises')
+  await expect(page.getByTestId('exercise-picker')).toContainText('Bench press (2 sessions)')
+  await page.getByTestId('exercise-picker').selectOption({ label: 'Bench press (2 sessions)' })
+  await expect(page.getByTestId('exercise-best')).toHaveText('67.5 kg × 6')
+  await expect(page.getByTestId('exercise-session')).toHaveCount(2)
+  await expect(page.getByTestId('exercise-session').first()).toContainText('6 × 67.5 kg')
+  await expect(page.getByTestId('exercise-progress-chart')).toBeVisible()
+  await page.getByTestId('exercise-picker').selectOption({ label: 'Squat (1 session)' })
+  await expect(page.getByTestId('exercise-best')).toHaveText('40 kg × 10')
+
+  // Stats: weekly volume counts every day; knee load only counts Legs day
+  await nav(page, 'Stats')
+  await expect(page.getByTestId('breakdown-volume')).toBeVisible()
+  await expect(page.getByTestId('week-volume').first()).toHaveText('3,955') // 1,370 + 1,200 + 1,385
+  await expect(page.getByTestId('week-strength').first()).toHaveText('1,200')
+})
+

@@ -96,7 +96,10 @@ The rules validate value ranges: pain 0–10, duration 0–1440 (required for ca
 
 There's no effort rating (RPE) to fill in. Load is measured from what you did, as two separate streams that are never added together:
 
-- **Strength load** = tonnage in kg = Σ sets × reps × kg. Heavier work counts for more on its own: a Romanian deadlift at 3 × 8 @ 60 kg (1,440 kg)
+- **Strength load** = tonnage in kg (Σ sets × reps × kg) × the activity's **knee-load factor**. The raw tonnage is shown as *volume*
+  (everything you lifted); only the knee-weighted part feeds the guidance. Defaults: **Knee rehab / strength 1, Legs day 1, Push day 0,
+  Pull day 0** (built in), so a push/pull/legs split is logged in full without upper-body days setting off knee warnings. Raise Pull day
+  (e.g. 0.5) if it includes deadlifts or RDLs. Heavier work counts for more on its own: a Romanian deadlift at 3 × 8 @ 60 kg (1,440 kg)
   outweighs a light accessory exercise. **Isometric holds** log seconds instead of reps and count *seconds ÷ 3* as reps, so 4 × 45 s @ 20 kg =
   4 × 15 × 20 = 1,200 kg.
 - **Every set is tracked separately** (its own reps or seconds and kg), so a pyramid like 10 @ 60, 8 @ 65, 6 @ 70 kg counts as
@@ -110,9 +113,13 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
   with 0 kg add 0.
 - **Cardio load** = minutes × the activity's **knee-load factor**, in *knee-minutes*. The factor says how hard an activity is on the knee
   per minute, relative to cycling (1.0). Defaults: walking 0.5, cycling 1, other 1, **rowing machine 1.2** (built in), running 1.5, sport 1.5, **kitesurfing 2** (built in).
-  These are starting points: change them per activity in **Settings → Activity types** (0.1–5), ideally with your physio. Factors are
+  These are starting points: change them per activity in **Settings → Activity types** (0–5; 0 = logged but not knee load), ideally with your physio. Factors are
   applied when the data is read, so changing one re-weights past sessions too and keeps week-to-week comparisons consistent. 3.5 h of
   kitesurfing = 210 min × 2 = 420 knee-min. Distance is recorded but not used for load.
+- **Training days:** starting Push / Pull / Legs day (or any activity) prefills the exercises and every set from your last session of that
+  day, so each day works as a template; adjust the weights and save.
+- **Exercises tab:** pick any exercise (grouped by name, so "Bench presses" = "Bench press") to see its best set, a heaviest-set-per-session
+  chart and every session with all its sets and volume. Stats also shows weekly training volume per day and per exercise.
 - **Acute load** = 7-day rolling average daily load. **Chronic load** = 28-day rolling average. **ACWR** = acute / chronic. All of these are computed
   per stream.
 
@@ -234,7 +241,7 @@ src/
     settings.ts    defaults, zones, validation
   data/repo.ts   Firestore reads/writes
   state/         auth, data (subscriptions + derived series/guidance), toasts
-  pages/         Today, History, DayDetail, EntryForm, Stats, Settings, Login
+  pages/         Today, History, DayDetail, EntryForm, Exercises, Stats, Settings, Login
   components/    status card, pain scale, charts, layout
 tests/rules/     Firestore security rules tests (emulator)
 e2e/             Playwright tests (emulators, iPhone viewport)

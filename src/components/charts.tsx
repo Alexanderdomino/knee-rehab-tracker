@@ -57,7 +57,12 @@ function DailyTip({ active, payload }: DailyTipProps) {
       <p className="font-semibold">{formatLong(p.date)}</p>
       {p.logged ? (
         <>
-          {p.strengthLoad > 0 && <p>Strength: {formatLoad(p.strengthLoad, 'strength')}</p>}
+          {p.strengthVolume > 0 && (
+            <p>
+              Strength: {formatLoad(p.strengthLoad, 'strength')} knee load
+              {p.strengthVolume !== p.strengthLoad && ` (${formatLoad(p.strengthVolume, 'strength')} lifted)`}
+            </p>
+          )}
           {p.cardioLoad > 0 && <p>Cardio: {formatLoad(p.cardioLoad, 'cardio')} ({Math.round(p.cardioMinutes)} min)</p>}
           <p>Pain: {p.painLogged ? p.pain : '0 (pain not logged)'}</p>
         </>
@@ -81,7 +86,7 @@ export function LoadPainChart({ data, settings, streams }: { data: DailyPoint[];
       {streams.map((stream) => (
         <div key={stream} className="mb-2">
           <p className="mb-1 text-xs font-semibold text-stone-500">
-            {stream === 'strength' ? 'Strength load per day (kg)' : 'Cardio load per day (knee-min)'}
+            {stream === 'strength' ? 'Knee strength load per day (kg)' : 'Cardio load per day (knee-min)'}
           </p>
           <ResponsiveContainer width="100%" height={130}>
             <BarChart data={data} syncId="daily" margin={{ top: 4, right: 8, left: -8, bottom: 0 }} barCategoryGap={1}>
@@ -253,6 +258,39 @@ export function ToleranceChart({ t, settings, stream }: { t: ToleranceSummary; s
           ))}
           <Legend verticalAlign="top" height={22} wrapperStyle={{ fontSize: 11 }} />
         </ScatterChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+interface ProgressTipProps {
+  active?: boolean
+  payload?: { payload: { date: string; kg: number; volume: number } }[]
+}
+function ProgressTip({ active, payload }: ProgressTipProps) {
+  if (!active || !payload?.length) return null
+  const p = payload[0].payload
+  return (
+    <TipBox>
+      <p className="font-semibold">{formatLong(p.date)}</p>
+      <p>Heaviest set: {Math.round(p.kg * 10) / 10} kg</p>
+      <p>Volume: {Math.round(p.volume).toLocaleString('en-US')} kg</p>
+    </TipBox>
+  )
+}
+
+/** Heaviest set (kg) per session of one exercise. */
+export function ExerciseProgressChart({ data }: { data: { date: string; kg: number; volume: number }[] }) {
+  return (
+    <div data-testid="exercise-progress-chart">
+      <ResponsiveContainer width="100%" height={180}>
+        <LineChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="date" {...axisProps} tickFormatter={formatShort} minTickGap={12} />
+          <YAxis {...axisProps} width={52} domain={['auto', 'auto']} tickFormatter={compact} />
+          <Tooltip content={<ProgressTip />} />
+          <Line dataKey="kg" name="Heaviest set" stroke={SERIES[0]} strokeWidth={2} dot={{ r: 4, fill: SERIES[0] }} isAnimationActive={false} />
+        </LineChart>
       </ResponsiveContainer>
     </div>
   )

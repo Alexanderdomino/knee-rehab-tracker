@@ -13,6 +13,7 @@ const paths = {
   repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
   back: 'M15 18l-6-6 6-6',
   up: 'M12 19V5M5 12l7-7 7 7',
+  dumbbell: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
   top: 'M5 4h14M12 20V9M6 15l6-6 6 6',
   close: 'M18 6 6 18M6 6l12 12',
   trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',

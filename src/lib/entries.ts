@@ -3,7 +3,7 @@ import {
   cardioLoad,
   entryKneeFactor,
   exerciseSets,
-  strengthLoad,
+  strengthVolume,
   type Entry,
   type Exercise,
   type ExerciseSet,
@@ -51,9 +51,9 @@ export function describeExercise(x: Exercise, ctx?: LoadContext): string {
   return uniform ? `${x.name} ${sets.length}×${one(first)}` : `${x.name} ${sets.map(one).join(', ')}`
 }
 
-/** The load an entry contributes: kg for strength, knee-minutes for cardio. */
+/** What an entry shows in lists: training volume (kg lifted) for strength, knee-minutes for cardio. */
 export function entryLoad(e: Entry, ctx?: LoadContext): { value: number; stream: LoadStream } {
   return e.kind === 'strength'
-    ? { value: strengthLoad(e, ctx), stream: 'strength' }
+    ? { value: strengthVolume(e, ctx), stream: 'strength' }
     : { value: cardioLoad(e, entryKneeFactor(e, ctx?.activityTypes)), stream: 'cardio' }
 }

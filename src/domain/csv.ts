@@ -1,4 +1,4 @@
-import { bodyweightFor, cardioLoad, entryKneeFactor, exerciseSets, strengthLoad } from './load';
+import { bodyweightFor, cardioLoad, entryKneeFactor, exerciseSets, strengthLoad, strengthVolume } from './load';
 import type { DailyPoint } from './series';
 import type { Entry, Exercise, ExerciseSet, LoadContext } from './types';
 
@@ -16,6 +16,7 @@ export const DAILY_CSV_HEADER = [
   'daily_pain',
   'pain_source',
   'strength_load_kg',
+  'strength_volume_kg',
   'cardio_min',
   'cardio_load_knee_min',
   'distance_km',
@@ -40,6 +41,7 @@ export function dailyCsv(series: DailyPoint[]): string {
       p.pain,
       p.dailyPain !== null ? 'daily' : p.painLogged ? 'session' : 'not_logged',
       Math.round(p.strengthLoad),
+      Math.round(p.strengthVolume),
       p.cardioMinutes,
       round2(p.cardioLoad),
       round2(p.distanceKm),
@@ -60,8 +62,9 @@ export const ENTRIES_CSV_HEADER = [
   'kind',
   'duration_min',
   'distance_km',
-  'strength_load_kg',
+  'strength_volume_kg',
   'knee_factor',
+  'strength_load_kg',
   'cardio_load_knee_min',
   'exercises',
   'pain_during',
@@ -81,8 +84,9 @@ export function entriesCsv(entries: Entry[], ctx?: LoadContext): string {
       e.kind,
       e.durationMin ?? '',
       e.distanceKm ?? '',
+      e.kind === 'strength' ? Math.round(strengthVolume(e, ctx)) : '',
+      entryKneeFactor(e, ctx?.activityTypes),
       e.kind === 'strength' ? Math.round(strengthLoad(e, ctx)) : '',
-      e.kind === 'cardio' ? entryKneeFactor(e, ctx?.activityTypes) : '',
       e.kind === 'cardio' ? round2(cardioLoad(e, entryKneeFactor(e, ctx?.activityTypes))) : '',
       (e.exercises ?? []).map((x) => formatExercise(x, ctx)).join('; '),
       e.painDuring ?? '',

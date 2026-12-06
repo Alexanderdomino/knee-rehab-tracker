@@ -327,6 +327,19 @@ describe('strength load stream (tonnage)', () => {
   });
 });
 
+describe('push / pull / legs', () => {
+  it('a heavy upper-body day is logged as volume but does not trigger knee load rules', () => {
+    const push = { activityTypeId: 'push', activityName: 'Push day' };
+    const g = run(painsEndingToday([1]), [
+      strengthEntry(daysAgo(13), 1000, { activityTypeId: 'legs', activityName: 'Legs day' }),
+      strengthEntry(daysAgo(3), 1000, { activityTypeId: 'legs', activityName: 'Legs day' }),
+      strengthEntry(daysAgo(2), 9000, { ...push, exercises: [{ name: 'Bench press', sets: 1, reps: 1, loadKg: 9000 }] }),
+    ]);
+    expect(g.metrics.streams.strength.last7).toBe(1000);
+    expect(state(g, 'wow-increase', 'strength')).toBe('ok');
+  });
+});
+
 describe('bodyweight exercises', () => {
   it('turning body weight on re-weights history, so it does not look like a load spike', () => {
     const bss = (date: string) =>

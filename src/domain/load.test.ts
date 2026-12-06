@@ -11,6 +11,7 @@ import {
   normalizeExerciseName,
   repsEquivalent,
   strengthLoad,
+  strengthVolume,
   tonnage,
 } from './load';
 
@@ -74,6 +75,10 @@ describe('bodyweight exercises', () => {
     expect(normalizeExerciseName('  Bulgarian   Split Squats (BW) ')).toBe('bulgarian split squat');
     expect(normalizeExerciseName('bulgarian split-squat')).toBe('bulgarian split squat');
     expect(normalizeExerciseName('Leg press')).toBe('leg press'); // "ss" is not a plural
+    expect(normalizeExerciseName('Bench presses')).toBe('bench press');
+    expect(normalizeExerciseName('Cable crunches')).toBe('cable crunch');
+    expect(normalizeExerciseName('Lateral raises')).toBe('lateral raise');
+    expect(normalizeExerciseName('Box')).toBe('box');
     expect(isBodyweightExercise('Bulgarian split squats', ['Bulgarian split squat'])).toBe(true);
     expect(isBodyweightExercise('BSS', ['Bulgarian split squat'])).toBe(false);
     expect(isBodyweightExercise('Squat', [])).toBe(false);
@@ -97,10 +102,22 @@ describe('bodyweight exercises', () => {
 });
 
 describe('stream loads', () => {
-  it('strength load is tonnage, only for strength entries', () => {
+  it('strength volume is tonnage, only for strength entries', () => {
     const exercises = [{ name: 'Squat', sets: 3, reps: 10, loadKg: 40 }];
-    expect(strengthLoad({ kind: 'strength', exercises })).toBe(1200);
-    expect(strengthLoad({ kind: 'cardio', exercises })).toBe(0);
+    expect(strengthVolume({ kind: 'strength', exercises })).toBe(1200);
+    expect(strengthVolume({ kind: 'cardio', exercises })).toBe(0);
+  });
+
+  it('knee strength load is volume × the activity knee factor', () => {
+    const exercises = [{ name: 'Bench press', sets: 3, reps: 10, loadKg: 60 }];
+    const legs = { kind: 'strength' as const, exercises, activityTypeId: 'legs', activityName: 'Legs day' };
+    const push = { kind: 'strength' as const, exercises, activityTypeId: 'push', activityName: 'Push day' };
+    expect(strengthLoad(legs)).toBe(1800);
+    expect(strengthLoad(push)).toBe(0); // default factor 0: logged as volume, not knee load
+    expect(strengthVolume(push)).toBe(1800);
+    const custom = [{ id: 'pull', name: 'Pull day', kind: 'strength' as const, kneeFactor: 0.5 }];
+    expect(strengthLoad({ ...push, activityTypeId: 'pull', activityName: 'Pull day' }, { activityTypes: custom })).toBe(900);
+    expect(strengthLoad({ kind: 'cardio', exercises, activityTypeId: 'legs', activityName: 'Legs day' })).toBe(0);
   });
 
   it('cardio load is minutes, only for cardio entries', () => {
