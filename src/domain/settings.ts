@@ -1,4 +1,6 @@
+import { MY_BODYWEIGHT_EXERCISES, MY_WENDLER, PUSH_531, PUSH_BBB } from './myProgram';
 import type { ActivityType, Settings, Zone } from './types';
+import { validateWendler } from './wendler';
 
 /**
  * Default knee-load factors per cardio activity, relative to cycling (1.0).
@@ -34,7 +36,8 @@ export const LEGS: ActivityType = { id: 'legs', name: 'Legs day', kind: 'strengt
 
 export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
   { id: 'rehab', name: 'Knee rehab / strength', kind: 'strength', kneeFactor: 1 },
-  PUSH,
+  PUSH_531,
+  PUSH_BBB,
   PULL,
   LEGS,
   { id: 'cycling', name: 'Cycling', kind: 'cardio', kneeFactor: 1 },
@@ -49,9 +52,10 @@ export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
 /**
  * Current version of the default activity-type list.
  * 2 = knee factors + Kitesurfing, 3 = Rowing machine, 4 = Push / Pull / Legs days
- * and knee factors on strength activities.
+ * and knee factors on strength activities, 5 = the two push days of the 5/3/1
+ * program (see myProgram.ts).
  */
-export const TYPES_VERSION = 4;
+export const TYPES_VERSION = 5;
 
 const matches = (re: RegExp) => (t: Pick<ActivityType, 'id' | 'name'>) => re.test(t.id) || re.test(t.name);
 const isKite = matches(/kite/i);
@@ -110,6 +114,22 @@ export function migrateActivityTypes(types: ActivityType[], fromVersion: number)
     const at = after >= 0 ? after + 1 : before >= 0 ? before : out.length;
     out.splice(at, 0, { ...added.type });
   }
+  if (fromVersion < 5) {
+    // The generic "Push day" becomes Push 1 (5/3/1); Push 2 (BBB) is added after it.
+    const i = out.findIndex((t) => t.id === PUSH_531.id);
+    if (i < 0) {
+      const rehab = out.findIndex((t) => t.id === 'rehab');
+      out.splice(rehab + 1, 0, { ...PUSH_531 });
+    } else if (out[i].name === PUSH.name) {
+      out[i] = { ...PUSH_531, kneeFactor: out[i].kneeFactor ?? PUSH_531.kneeFactor };
+    } else if (!out[i].template) {
+      out[i] = { ...out[i], template: PUSH_531.template };
+    }
+    if (!out.some((t) => t.id === PUSH_BBB.id)) {
+      const after = out.findIndex((t) => t.id === PUSH_531.id);
+      out.splice(after + 1, 0, { ...PUSH_BBB });
+    }
+  }
   return out;
 }
 
@@ -127,7 +147,8 @@ export const DEFAULT_SETTINGS: Settings = {
   activityTypes: DEFAULT_ACTIVITY_TYPES,
   typesVersion: TYPES_VERSION,
   bodyweightKg: null,
-  bodyweightExercises: [],
+  bodyweightExercises: MY_BODYWEIGHT_EXERCISES,
+  wendler: MY_WENDLER,
 };
 
 /** Merge a (possibly partial / older) stored settings doc over defaults. */
@@ -142,6 +163,14 @@ export function withDefaults(partial: Partial<Settings> | undefined | null): Set
   } else {
     merged.activityTypes = migrateActivityTypes(merged.activityTypes, Number(known.typesVersion) || 1);
   }
+  const storedVersion = Number(known.typesVersion) || 1;
+  if (storedVersion < 5 && Array.isArray(partial?.activityTypes)) {
+    // Set up the 5/3/1 program once for existing users.
+    if (!known.wendler) merged.wendler = MY_WENDLER;
+    const bw = Array.isArray(known.bodyweightExercises) ? known.bodyweightExercises : [];
+    merged.bodyweightExercises = [...bw, ...MY_BODYWEIGHT_EXERCISES.filter((n) => !bw.some((b) => b.toLowerCase() === n.toLowerCase()))];
+  }
+  if (merged.wendler) merged.wendler = { ...MY_WENDLER, ...merged.wendler };
   merged.typesVersion = TYPES_VERSION;
   if (!Array.isArray(merged.bodyweightExercises)) merged.bodyweightExercises = [];
   const bw = Number(merged.bodyweightKg);
@@ -172,6 +201,7 @@ export function validateSettings(s: Settings): string[] {
   if (!Number.isInteger(s.greenDaysRequired) || s.greenDaysRequired < 1 || s.greenDaysRequired > 60)
     errors.push('Green days required must be a whole number 1–60.');
   if (s.activityTypes.length === 0) errors.push('Keep at least one activity type.');
+  if (s.wendler) errors.push(...validateWendler(s.wendler));
   if (s.bodyweightKg !== null && !(Number(s.bodyweightKg) >= 20 && Number(s.bodyweightKg) <= 300))
     errors.push('Body weight must be 20–300 kg (or empty).');
   for (const t of s.activityTypes) {

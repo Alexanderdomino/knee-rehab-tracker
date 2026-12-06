@@ -96,6 +96,7 @@ function cleanExercise(x: Exercise): Exercise {
     reps: set.holdSec ? 0 : set.reps,
     loadKg: set.loadKg,
     holdSec: set.holdSec ?? null,
+    ...(set.amrap ? { amrap: true } : {}),
   }))
   const first = sets[0] ?? { reps: 0, loadKg: 0, holdSec: null }
   return { name: x.name, setDetails: sets, sets: sets.length, reps: first.reps, loadKg: first.loadKg, holdSec: first.holdSec }

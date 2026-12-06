@@ -14,6 +14,37 @@ export interface ActivityType {
    * tonnage × factor (Legs 1, Push/Pull 0). 0 = logged but not counted as knee load.
    */
   kneeFactor?: number;
+  /** Exercises to start from when this activity has no previous session yet. */
+  template?: Exercise[];
+}
+
+/**
+ * Wendler 5/3/1 for one lift. `week` is the next week to do; it advances when a
+ * session of `mainActivityId` is saved, and after the last week a new cycle
+ * starts with `oneRepMax + cycleIncrementKg`.
+ */
+export interface WendlerProgram {
+  /** Exercise name, matched ignoring case/plural/brackets, e.g. "Bench press" matches "Bench press (5/3/1)". */
+  lift: string;
+  oneRepMax: number;
+  /** Training max as % of 1RM (usually 90). */
+  tmPercent: number;
+  /** Round every weight to this step (kg), e.g. 2.5. */
+  roundToKg: number;
+  /** Added to the 1RM when a new cycle starts (kg). */
+  cycleIncrementKg: number;
+  /** Next week: 1 = 5s, 2 = 3s, 3 = 5/3/1, 4 = deload. */
+  week: 1 | 2 | 3 | 4;
+  /** Include the deload week (4) before starting a new cycle. */
+  deload: boolean;
+  /** Repeat the second working set after the AMRAP set. */
+  backoffSet: boolean;
+  /** Boring But Big: 5 × 10 at this % of the training max. */
+  bbbPercent: number;
+  /** Activity whose sessions get the 5/3/1 sets (and advance the week). */
+  mainActivityId: string;
+  /** Activity whose sessions get the 5 × 10 BBB sets. */
+  bbbActivityId: string;
 }
 
 /** One set of an exercise. */
@@ -24,6 +55,8 @@ export interface ExerciseSet {
   loadKg: number;
   /** Hold length in seconds for isometric holds; null/absent for normal reps. */
   holdSec?: number | null;
+  /** As many reps as possible (e.g. the 5/3/1 top set); `reps` holds what you got. */
+  amrap?: boolean;
 }
 
 export interface Exercise {
@@ -97,6 +130,8 @@ export interface Settings {
   bodyweightKg: number | null;
   /** Exercise names that use body weight (matched ignoring case, spacing and a plural "s"). */
   bodyweightExercises: string[];
+  /** Wendler 5/3/1 program, or null when not used. */
+  wendler: WendlerProgram | null;
 }
 
 /** Settings needed to turn raw entries into load (applied at read time). */

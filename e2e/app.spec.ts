@@ -318,58 +318,70 @@ test('bodyweight exercises count body weight, for past sessions too', async ({ p
   await expect(page.getByTestId('form-load')).toHaveText('2,500 kg') // 10×90 + 10×80 + 10×80
 })
 
-test('push / pull / legs: log days, start from the last session, track exercise progress', async ({ page }) => {
+test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise progress', async ({ page }) => {
   await signIn(page)
   const list = page.getByTestId('entry-list')
-
-  // Push day: bench press with different weights per set. Logged as volume, not knee load.
-  await page.getByRole('button', { name: 'Push day', exact: true }).click()
-  await page.getByLabel('Exercise 1 name').fill('Bench press')
-  for (const [n, reps, kg] of [[1, '8', '60'], [2, '8', '62.5'], [3, '6', '65']] as const) {
-    await page.getByLabel(`Exercise 1 set ${n} reps`).fill(reps)
-    await page.getByLabel(`Exercise 1 set ${n} kg`).fill(kg)
+  const kgs = async (exercise: number, n: number) => {
+    const out: string[] = []
+    for (let j = 1; j <= n; j++) out.push(await page.getByLabel(`Exercise ${exercise} set ${j} kg`).inputValue())
+    return out
   }
-  await expect(page.getByTestId('form-load')).toHaveText('1,370 kg') // 480 + 500 + 390
+
+  // Push 1: bench 5/3/1 week 2 (3s) at 1RM 135 → TM 121.5, plus the accessories from the notes
+  await page.getByRole('button', { name: 'Push 1 – 5/3/1 bench', exact: true }).click()
+  const banner = page.getByTestId('wendler-banner')
+  await expect(banner).toContainText('3s week')
+  await expect(banner).toContainText('Training max 121.5 kg')
+  await expect(page.getByTestId('exercise-row')).toHaveCount(5)
+  await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press (5/3/1)')
+  expect(await kgs(1, 4)).toEqual(['85', '97.5', '110', '97.5'])
+  await expect(page.getByLabel('Exercise 1 set 3 reps')).toHaveValue('3')
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Seated DB shoulder press')
+  expect(await kgs(2, 3)).toEqual(['26', '26', '26'])
+  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Partial rep dips')
+  await expect(page.getByLabel('Exercise 3 uses body weight')).toBeChecked()
+  await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Straight bar pushdown')
+
+  // AMRAP: 7 reps at 110 kg → estimated 1RM
+  await page.getByLabel('Exercise 1 set 3 reps').fill('7')
+  await expect(page.getByTestId('wendler-e1rm')).toHaveText('Estimated 1RM from 110 kg × 7: 135.7 kg')
+  // bench 255 + 292.5 + 770 + 292.5, shoulder press 468, lat raise 252, pushdown 720 (dips: body weight not set)
+  await expect(page.getByTestId('form-load')).toHaveText('3,050 kg')
   await expect(page.getByTestId('form-load-detail')).toHaveText('Knee load 0 kg (× 0)')
   await page.getByRole('button', { name: 'Save session' }).click()
-  await expect(list).toContainText('Push day')
-  await expect(list).toContainText('Bench press 8 @ 60 kg, 8 @ 62.5 kg, 6 @ 65 kg')
-  await expect(list).toContainText('1,370')
+  await expect(page.getByText('next 5/3/1: 5/3/1 week')).toBeVisible()
+  await expect(list).toContainText('Bench press (5/3/1) 3 @ 85 kg, 3 @ 97.5 kg, 7 @ 110 kg, 3 @ 97.5 kg')
 
-  // Legs day counts as knee load (factor 1): no detail line
-  await page.getByRole('button', { name: 'Legs day', exact: true }).click()
-  await page.getByLabel('Exercise 1 name').fill('Squat')
-  await page.getByLabel('Exercise 1 set 1 kg').fill('40')
-  await page.getByLabel('Exercise 1 set 2 kg').fill('40')
-  await page.getByLabel('Exercise 1 set 3 kg').fill('40')
-  await expect(page.getByTestId('form-load')).toHaveText('1,200 kg')
-  await expect(page.getByTestId('form-load-detail')).toHaveCount(0)
+  // The next Push 1 is the 5/3/1 week, accessories from the last session
+  await page.getByRole('button', { name: 'Push 1 – 5/3/1 bench', exact: true }).click()
+  await expect(banner).toContainText('5/3/1 week')
+  expect(await kgs(1, 4)).toEqual(['90', '102.5', '115', '102.5'])
+  await expect(page.getByLabel('Exercise 1 set 3 reps')).toHaveValue('1')
+  await page.getByRole('button', { name: 'Back' }).click()
+
+  // Push 2: Boring But Big 5 × 10 at 55% of TM = 67.5 kg
+  await page.getByRole('button', { name: 'Push 2 – BBB bench', exact: true }).click()
+  await expect(banner).toContainText('Boring But Big')
+  await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press (BBB)')
+  expect(await kgs(1, 5)).toEqual(['67.5', '67.5', '67.5', '67.5', '67.5'])
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Low incline DB press')
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(list.getByTestId('entry-row')).toHaveCount(2)
 
-  // The next Push day starts from the last one: same exercise and sets, ready to adjust
-  await page.getByRole('button', { name: 'Push day', exact: true }).click()
-  await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press')
-  await expect(page.getByLabel('Exercise 1 set 3 kg')).toHaveValue('65')
-  await page.getByLabel('Exercise 1 set 3 kg').fill('67.5')
-  await page.getByRole('button', { name: 'Save session' }).click()
-  await expect(list.getByTestId('entry-row')).toHaveCount(3)
+  // Settings shows the program at week 3, with a preview
+  await nav(page, 'Settings')
+  await expect(page.getByTestId('wendler-week')).toHaveValue('3')
+  await expect(page.getByTestId('wendler-preview')).toContainText('90 × 5, 102.5 × 3, 115 × 1+, 102.5 × 3')
 
-  // Exercises tab: history and best set of bench press
+  // Exercises: both bench variants are one exercise; best set is the AMRAP set
   await nav(page, 'Exercises')
-  await expect(page.getByTestId('exercise-picker')).toContainText('Bench press (2 sessions)')
-  await page.getByTestId('exercise-picker').selectOption({ label: 'Bench press (2 sessions)' })
-  await expect(page.getByTestId('exercise-best')).toHaveText('67.5 kg × 6')
-  await expect(page.getByTestId('exercise-session')).toHaveCount(2)
-  await expect(page.getByTestId('exercise-session').first()).toContainText('6 × 67.5 kg')
-  await expect(page.getByTestId('exercise-progress-chart')).toBeVisible()
-  await page.getByTestId('exercise-picker').selectOption({ label: 'Squat (1 session)' })
-  await expect(page.getByTestId('exercise-best')).toHaveText('40 kg × 10')
+  await page.getByTestId('exercise-picker').selectOption({ label: 'Bench press (BBB) (2 sessions)' })
+  await expect(page.getByTestId('exercise-best')).toHaveText('110 kg × 7')
 
-  // Stats: weekly volume counts every day; knee load only counts Legs day
+  // Stats: all of it is training volume, none of it is knee load
   await nav(page, 'Stats')
   await expect(page.getByTestId('breakdown-volume')).toBeVisible()
-  await expect(page.getByTestId('week-volume').first()).toHaveText('3,955') // 1,370 + 1,200 + 1,385
-  await expect(page.getByTestId('week-strength').first()).toHaveText('1,200')
+  // Push 2: BBB 3,375 + low incline 336 + lat raise 288 + overhead extension 540 = 4,539
+  await expect(page.getByTestId('week-volume').first()).toHaveText('7,589')
+  await expect(page.getByTestId('week-strength').first()).toHaveText('0')
 })
-

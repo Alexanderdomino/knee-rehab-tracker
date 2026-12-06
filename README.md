@@ -118,6 +118,14 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
   kitesurfing = 210 min × 2 = 420 knee-min. Distance is recorded but not used for load.
 - **Training days:** starting Push / Pull / Legs day (or any activity) prefills the exercises and every set from your last session of that
   day, so each day works as a template; adjust the weights and save.
+- **Wendler 5/3/1 (Settings → 5/3/1 program):** the app calculates the main lift's sets. Training max = 1RM × 90%; weeks
+  5s (65/75/85%), 3s (70/80/90%), 5/3/1 (75/85/95%), optional deload (40/50/60%); the last set is AMRAP (marked "+"), optionally
+  followed by a back-off set at the second set's weight; weights rounded to the nearest 2.5 kg. Starting a session of the 5/3/1 day
+  fills these in (with an estimated 1RM once you enter the AMRAP reps, Epley); saving it moves to the next week, and after the
+  last week a new cycle starts with 1RM + 2.5 kg. The BBB day gets 5 × 10 at 55% of the training max. Everything is editable, and
+  the week can be set back (e.g. after being ill). The owner's program (two push days, bench 1RM 135 kg, next week = 3s) is the
+  default and is added once to an existing settings doc — see `src/domain/myProgram.ts`.
+- **Templates:** an activity can carry a template of exercises, used when it has no previous session yet.
 - **Exercises tab:** pick any exercise (grouped by name, so "Bench presses" = "Bench press") to see its best set, a heaviest-set-per-session
   chart and every session with all its sets and volume. Stats also shows weekly training volume per day and per exercise.
 - **Acute load** = 7-day rolling average daily load. **Chronic load** = 28-day rolling average. **ACWR** = acute / chronic. All of these are computed

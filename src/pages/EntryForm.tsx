@@ -1,19 +1,27 @@
 import { useMemo, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import {
+  advanceWendler,
+  applyWendler,
+  bbbSets,
+  estimatedOneRepMax,
   exerciseSets,
   formatLoad,
   formatLong,
   isBodyweightExercise,
   isISODate,
+  isWendlerLift,
   kneeFactorOf,
   normalizeExerciseName,
   tonnage,
+  trainingMax,
+  WEEK_LABEL,
   type ActivityType,
   type Entry,
   type Exercise,
   type Settings,
   type Swelling,
+  type WendlerProgram,
 } from '../domain'
 import { addEntry, deleteEntry, saveSettings, updateEntry, type EntryInput } from '../data/repo'
 import { Icon } from '../components/Icon'
@@ -28,6 +36,8 @@ interface SetDraft {
   reps: string
   loadKg: string
   holdSec: string
+  /** As many reps as possible (5/3/1 top set). */
+  amrap?: boolean
 }
 
 interface ExerciseDraft {
@@ -68,6 +78,7 @@ const toExerciseDraft = (x: Exercise): ExerciseDraft => {
           reps: set.holdSec ? '10' : str(set.reps),
           loadKg: str(set.loadKg),
           holdSec: set.holdSec ? str(set.holdSec) : '30',
+          ...(set.amrap ? { amrap: true } : {}),
         }))
       : [blankSet()],
   }
@@ -128,35 +139,56 @@ function NotFound() {
   )
 }
 
-function initialDraft(
-  existing: Entry | null,
-  entries: Entry[],
-  types: ActivityType[],
-  today: string,
-  params: URLSearchParams,
-): Draft {
+/** Which 5/3/1 day an activity is, if any. */
+function programDay(typeId: string, program: WendlerProgram | null): 'main' | 'bbb' | null {
+  if (!program) return null
+  if (typeId === program.mainActivityId) return 'main'
+  if (typeId === program.bbbActivityId) return 'bbb'
+  return null
+}
+
+/**
+ * Exercises to start a new strength session with: the last session of this
+ * activity, else its template; then the 5/3/1 / BBB sets for the bench press.
+ */
+function startingExercises(typeId: string, entries: Entry[], settings: Settings, from?: Entry | null): Exercise[] | null {
+  const type = settings.activityTypes.find((t) => t.id === typeId)
+  if (type && type.kind !== 'strength') return null
+  const last = from ?? latestEntry(entries, typeId)
+  let xs: Exercise[] | null = last?.kind === 'strength' && last.exercises?.length ? last.exercises : type?.template?.length ? type.template : null
+  const day = programDay(typeId, settings.wendler)
+  if (day && settings.wendler) xs = applyWendler(xs ?? [], settings.wendler, day)
+  return xs
+}
+
+function initialDraft(existing: Entry | null, entries: Entry[], settings: Settings, today: string, params: URLSearchParams): Draft {
   if (existing) return draftFrom(existing)
+  const types = settings.activityTypes
   const qDate = params.get('date')
   const date = qDate && isISODate(qDate) && qDate <= today ? qDate : today
   const fresh = { date, painDuring: null, painNextMorning: null, notes: '' }
+  const withProgram = (draft: Draft, from?: Entry | null): Draft => {
+    const xs = startingExercises(draft.activityTypeId, entries, settings, from)
+    return xs ? { ...draft, exercises: xs.map(toExerciseDraft) } : draft
+  }
   if (params.get('repeat')) {
     const last = latestEntry(entries)
-    if (last) return draftFrom(last, fresh)
+    if (last) return withProgram(draftFrom(last, fresh), last)
   }
   const typeId = params.get('type') ?? latestEntry(entries)?.activityTypeId ?? types[0]?.id ?? 'other'
   // Smart defaults: copy exercises / duration from the last session of this type.
   const lastOfType = latestEntry(entries, typeId)
-  if (lastOfType) return draftFrom(lastOfType, { ...fresh, swelling: 'none' })
+  if (lastOfType) return withProgram(draftFrom(lastOfType, { ...fresh, swelling: 'none' }))
   const type = types.find((t) => t.id === typeId)
   const strength = type?.kind === 'strength'
-  return {
+  return withProgram({
     ...fresh,
     activityTypeId: typeId,
     durationMin: '30',
     distanceKm: '',
     exercises: strength ? [blankExercise()] : [],
     swelling: 'none',
-  }
+  })
 }
 
 function EntryFormInner({
@@ -178,7 +210,7 @@ function EntryFormInner({
   const toast = useToast()
   const write = useWrite()
   const types = settings.activityTypes
-  const [d, setD] = useState<Draft>(() => initialDraft(existing, entries, types, today, params))
+  const [d, setD] = useState<Draft>(() => initialDraft(existing, entries, settings, today, params))
   const [errors, setErrors] = useState<string[]>([])
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((prev) => ({ ...prev, [k]: v }))
 
@@ -195,8 +227,10 @@ function EntryFormInner({
       const next = { ...prev, activityTypeId: t.id }
       const lastOfType = latestEntry(entries, t.id)
       if (t.kind === 'strength') {
-        if (prev.exercises.length === 0) {
-          next.exercises = lastOfType?.exercises?.length ? lastOfType.exercises.map(toExerciseDraft) : [blankExercise()]
+        // Only replace exercises the user hasn't started filling in.
+        if (prev.exercises.every((x) => !x.name.trim())) {
+          const xs = startingExercises(t.id, entries, settings)
+          next.exercises = xs?.length ? xs.map(toExerciseDraft) : [blankExercise()]
         }
       } else {
         // Don't carry one activity's distance over to another (e.g. a ride's km to a walk).
@@ -206,6 +240,17 @@ function EntryFormInner({
       return next
     })
   }
+
+  // 5/3/1: which program day this is (only for new sessions; editing shows no prescription).
+  const day = !existing && type ? programDay(type.id, settings.wendler) : null
+  const wendlerAmrap = (() => {
+    const program = settings.wendler
+    if (!program || day !== 'main') return null
+    const lift = d.exercises.find((x) => isWendlerLift(x, program))
+    const set = lift?.sets.find((y) => y.amrap)
+    if (!set) return null
+    return { kg: num(set.loadKg) || 0, reps: num(set.reps) || 0 }
+  })()
 
   const [localBw, setLocalBw] = useState<string[] | null>(null)
   const bodyweightExercises = localBw ?? settings.bodyweightExercises
@@ -218,6 +263,7 @@ function EntryFormInner({
         reps: x.hold ? 0 : num(set.reps) || 0,
         loadKg: num(set.loadKg) || 0,
         holdSec: x.hold ? num(set.holdSec) || 0 : null,
+        ...(set.amrap && !x.hold ? { amrap: true } : {}),
       }))
       const first = setDetails[0] ?? { reps: 0, loadKg: 0, holdSec: null }
       return { name: x.name.trim() || 'Exercise', setDetails, sets: setDetails.length, reps: first.reps, loadKg: first.loadKg, holdSec: first.holdSec }
@@ -276,7 +322,18 @@ function EntryFormInner({
       toast('Session updated')
     } else {
       write(addEntry(uid, input).done)
-      toast(`${type.name} logged · ${loadLabel}`)
+      const program = settings.wendler
+      if (program && day === 'main' && exercises.some((x) => isWendlerLift(x, program))) {
+        // Finished this 5/3/1 week: move the program on (next week, or a new cycle).
+        const next = advanceWendler(program)
+        write(saveSettings(uid, { ...settings, bodyweightExercises, wendler: next }))
+        toast(
+          `${type.name} logged · next 5/3/1: ${WEEK_LABEL[next.week]}` +
+            (next.week === 1 ? ` of a new cycle (1RM ${next.oneRepMax} kg)` : ''),
+        )
+      } else {
+        toast(`${type.name} logged · ${loadLabel}`)
+      }
     }
     goBack(d.date === today ? '/' : `/day/${d.date}`)
   }
@@ -379,6 +436,36 @@ function EntryFormInner({
         {strength && (
           <div>
             <span className="label">Exercises — load = reps × kg per set (a hold counts its seconds ÷ 3 as reps)</span>
+            {day && settings.wendler && (
+              <div className="mb-3 rounded-xl bg-teal-50 p-3 text-sm ring-1 ring-teal-200 dark:bg-teal-950/40 dark:ring-teal-900" data-testid="wendler-banner">
+                {day === 'main' ? (
+                  <>
+                    <p className="font-semibold">
+                      {settings.wendler.lift} 5/3/1 · {WEEK_LABEL[settings.wendler.week]}
+                    </p>
+                    <p className="text-stone-600 dark:text-stone-300">
+                      Training max {Math.round(trainingMax(settings.wendler) * 100) / 100} kg ({settings.wendler.tmPercent}% of 1RM{' '}
+                      {settings.wendler.oneRepMax} kg).
+                      {settings.wendler.week !== 4 && ' The set marked + is AMRAP: do as many good reps as you can and enter them.'}
+                    </p>
+                    {wendlerAmrap && wendlerAmrap.reps > 0 && (
+                      <p className="mt-1 font-semibold" data-testid="wendler-e1rm">
+                        Estimated 1RM from {wendlerAmrap.kg} kg × {wendlerAmrap.reps}:{' '}
+                        {Math.round(estimatedOneRepMax(wendlerAmrap.kg, wendlerAmrap.reps) * 10) / 10} kg
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p>
+                    <span className="font-semibold">Boring But Big:</span> {settings.wendler.lift} 5 × 10 at {settings.wendler.bbbPercent}% of the
+                    training max ({bbbSets(settings.wendler)[0].loadKg} kg).
+                  </p>
+                )}
+                <Link to="/settings" className="mt-1 inline-block text-xs font-semibold text-teal-700 underline dark:text-teal-400">
+                  Change 1RM, week or percentages in Settings
+                </Link>
+              </div>
+            )}
             <div className="space-y-3">
               {d.exercises.map((x, i) => {
                 const isBw = !!x.name.trim() && isBodyweightExercise(x.name, bodyweightExercises)
@@ -467,7 +554,13 @@ function EntryFormInner({
                       </div>
                       {x.sets.map((setDraft, j) => (
                         <div key={j} className="grid grid-cols-[2rem_1fr_1fr_2.75rem] items-center gap-2" data-testid="set-row">
-                          <span className="text-center text-sm font-semibold text-stone-500">{j + 1}</span>
+                          <span
+                            className={`text-center text-sm font-semibold ${setDraft.amrap ? 'text-teal-700 dark:text-teal-400' : 'text-stone-500'}`}
+                            title={setDraft.amrap ? 'AMRAP: as many reps as possible' : undefined}
+                          >
+                            {j + 1}
+                            {setDraft.amrap && '+'}
+                          </span>
                           <input
                             className="input text-center"
                             inputMode="decimal"
@@ -497,7 +590,7 @@ function EntryFormInner({
                         type="button"
                         className="min-h-11 w-full rounded-lg text-sm font-semibold text-teal-700 ring-1 ring-stone-300 dark:text-teal-400 dark:ring-stone-700"
                         aria-label={`Add set to exercise ${i + 1}`}
-                        onClick={() => updateExercise(i, { sets: [...x.sets, { ...(x.sets.at(-1) ?? blankSet()) }] })}
+                        onClick={() => updateExercise(i, { sets: [...x.sets, { ...(x.sets.at(-1) ?? blankSet()), amrap: false }] })}
                       >
                         + Add set
                       </button>

@@ -1,5 +1,23 @@
 import { useState } from 'react'
-import { DEFAULT_SETTINGS as DEFAULTS, dailyCsv, defaultKneeFactor, entriesCsv, normalizeExerciseName, validateSettings, type ActivityKind, type ActivityType, type Settings as SettingsT } from '../domain'
+import {
+  bbbSets,
+  MY_WENDLER,
+  trainingMax,
+  validateWendler,
+  WEEK_LABEL,
+  wendlerSets,
+  type ExerciseSet,
+  type WendlerProgram,
+  DEFAULT_SETTINGS as DEFAULTS,
+  dailyCsv,
+  defaultKneeFactor,
+  entriesCsv,
+  normalizeExerciseName,
+  validateSettings,
+  type ActivityKind,
+  type ActivityType,
+  type Settings as SettingsT,
+} from '../domain'
 import { saveSettings } from '../data/repo'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/Layout'
@@ -10,7 +28,7 @@ import { signOutUser, useAuth } from '../state/auth'
 import { useData } from '../state/data'
 import { useToast } from '../state/toast'
 
-type NumKey = Exclude<keyof SettingsT, 'activityTypes' | 'typesVersion' | 'bodyweightKg' | 'bodyweightExercises'>
+type NumKey = Exclude<keyof SettingsT, 'activityTypes' | 'typesVersion' | 'bodyweightKg' | 'bodyweightExercises' | 'wendler'>
 
 const FIELDS: { key: NumKey; label: string; hint?: string; step?: string }[] = [
   { key: 'greenMax', label: 'Green zone: pain up to', hint: 'Pain 0 to this value is green' },
@@ -24,6 +42,20 @@ const FIELDS: { key: NumKey; label: string; hint?: string; step?: string }[] = [
   { key: 'progressionPct', label: 'Suggested progression (%)' },
   { key: 'greenDaysRequired', label: 'Logged green days before progressing' },
 ]
+
+type WendlerField = 'lift' | 'oneRepMax' | 'tmPercent' | 'roundToKg' | 'cycleIncrementKg' | 'week' | 'bbbPercent'
+
+function wendlerDraft(p: WendlerProgram): Record<WendlerField, string> {
+  return {
+    lift: p.lift,
+    oneRepMax: String(p.oneRepMax),
+    tmPercent: String(p.tmPercent),
+    roundToKg: String(p.roundToKg),
+    cycleIncrementKg: String(p.cycleIncrementKg),
+    week: String(p.week),
+    bbbPercent: String(p.bbbPercent),
+  }
+}
 
 function slug(name: string) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'activity'
@@ -49,6 +81,29 @@ function SettingsForm({ initial, uid, onExport }: { initial: SettingsT; uid: str
   const [bodyweight, setBodyweight] = useState(initial.bodyweightKg === null ? '' : String(initial.bodyweightKg))
   const [bwExercises, setBwExercises] = useState<string[]>(initial.bodyweightExercises)
   const [newBwExercise, setNewBwExercise] = useState('')
+  const [wendlerOn, setWendlerOn] = useState(initial.wendler !== null)
+  const [w, setW] = useState<Record<WendlerField, string>>(() => wendlerDraft(initial.wendler ?? MY_WENDLER))
+  const [wFlags, setWFlags] = useState(() => {
+    const p = initial.wendler ?? MY_WENDLER
+    return { deload: p.deload, backoffSet: p.backoffSet, mainActivityId: p.mainActivityId, bbbActivityId: p.bbbActivityId }
+  })
+  const wendlerFromDraft = (): WendlerProgram => ({
+    lift: w.lift.trim(),
+    oneRepMax: Number(w.oneRepMax.replace(',', '.')),
+    tmPercent: Number(w.tmPercent.replace(',', '.')),
+    roundToKg: Number(w.roundToKg.replace(',', '.')),
+    cycleIncrementKg: Number(w.cycleIncrementKg.replace(',', '.')),
+    week: Number(w.week) as WendlerProgram['week'],
+    bbbPercent: Number(w.bbbPercent.replace(',', '.')),
+    ...wFlags,
+  })
+  const preview = (() => {
+    if (!wendlerOn) return null
+    const p = wendlerFromDraft()
+    if (validateWendler(p).length) return null
+    const fmt = (sets: ExerciseSet[]) => sets.map((x) => `${x.loadKg} × ${x.reps}${x.amrap ? '+' : ''}`).join(', ')
+    return { main: fmt(wendlerSets(p)), bbb: fmt(bbbSets(p)), tm: Math.round(trainingMax(p) * 100) / 100, week: p.week }
+  })()
   const addBwExercise = () => {
     const name = newBwExercise.trim()
     if (name && !bwExercises.some((b) => normalizeExerciseName(b) === normalizeExerciseName(name))) setBwExercises([...bwExercises, name])
@@ -63,6 +118,7 @@ function SettingsForm({ initial, uid, onExport }: { initial: SettingsT; uid: str
     activityTypes: types.map((t) => ({ ...t, name: t.name.trim() })).filter((t) => t.name),
     bodyweightKg: bodyweight.trim() === '' ? null : Number(bodyweight.replace(',', '.')),
     bodyweightExercises: bwExercises,
+    wendler: wendlerOn ? wendlerFromDraft() : null,
   })
 
   const save = async () => {
@@ -100,6 +156,114 @@ function SettingsForm({ initial, uid, onExport }: { initial: SettingsT; uid: str
             {f.hint && <span className="mt-1 block text-xs text-stone-500">{f.hint}</span>}
           </label>
         ))}
+      </section>
+
+      <section className="card space-y-3" data-testid="wendler-settings">
+        <h2 className="section-title">5/3/1 program</h2>
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input type="checkbox" className="h-5 w-5 accent-teal-700" checked={wendlerOn} onChange={(e) => setWendlerOn(e.target.checked)} />
+          Use Wendler 5/3/1 (calculates the main lift’s sets for each session)
+        </label>
+        {wendlerOn && (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  ['lift', 'Lift', 'text'],
+                  ['oneRepMax', '1RM (kg)', 'number'],
+                  ['tmPercent', 'Training max (% of 1RM)', 'number'],
+                  ['roundToKg', 'Round to (kg)', 'number'],
+                  ['cycleIncrementKg', '1RM increase per cycle (kg)', 'number'],
+                  ['bbbPercent', 'BBB 5 × 10 (% of TM)', 'number'],
+                ] as const
+              ).map(([k, label, type]) => (
+                <label key={k} className={`block ${k === 'lift' ? 'col-span-2' : ''}`}>
+                  <span className="label">{label}</span>
+                  <input
+                    className="input"
+                    type={type}
+                    inputMode={type === 'number' ? 'decimal' : undefined}
+                    step="any"
+                    data-testid={`wendler-${k}`}
+                    value={w[k]}
+                    onChange={(e) => setW((v) => ({ ...v, [k]: e.target.value }))}
+                  />
+                </label>
+              ))}
+            </div>
+            <label className="block">
+              <span className="label">Next week</span>
+              <select className="input" data-testid="wendler-week" value={w.week} onChange={(e) => setW((v) => ({ ...v, week: e.target.value }))}>
+                {([1, 2, 3, 4] as const)
+                  .filter((n) => n < 4 || wFlags.deload)
+                  .map((n) => (
+                    <option key={n} value={String(n)}>
+                      Week {n} – {WEEK_LABEL[n]}
+                    </option>
+                  ))}
+              </select>
+              <span className="mt-1 block text-xs text-stone-500">
+                Moves on automatically when you save a 5/3/1 session; after the last week a new cycle starts with the higher 1RM. Set it back
+                here to repeat a week (e.g. after being ill).
+              </span>
+            </label>
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-teal-700"
+                checked={wFlags.deload}
+                onChange={(e) => {
+                  setWFlags((f) => ({ ...f, deload: e.target.checked }))
+                  if (!e.target.checked && w.week === '4') setW((v) => ({ ...v, week: '3' }))
+                }}
+              />
+              Deload week (week 4) before each new cycle
+            </label>
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-teal-700"
+                checked={wFlags.backoffSet}
+                onChange={(e) => setWFlags((f) => ({ ...f, backoffSet: e.target.checked }))}
+              />
+              Back-off set after the AMRAP set (repeats the second set)
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  ['mainActivityId', '5/3/1 day'],
+                  ['bbbActivityId', 'BBB day'],
+                ] as const
+              ).map(([k, label]) => (
+                <label key={k} className="block">
+                  <span className="label">{label}</span>
+                  <select className="input" value={wFlags[k]} onChange={(e) => setWFlags((f) => ({ ...f, [k]: e.target.value }))}>
+                    <option value="">None</option>
+                    {types
+                      .filter((t) => t.kind === 'strength')
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+            {preview ? (
+              <div className="rounded-xl bg-stone-50 p-3 text-sm ring-1 ring-stone-200 dark:bg-stone-950 dark:ring-stone-800" data-testid="wendler-preview">
+                <p>
+                  <span className="font-semibold">Next 5/3/1 session</span> (week {preview.week}, TM {preview.tm} kg): {preview.main}
+                </p>
+                <p>
+                  <span className="font-semibold">BBB:</span> {preview.bbb}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-stone-500">Fill in valid values to see the next session.</p>
+            )}
+          </>
+        )}
       </section>
 
       <section className="card space-y-3">
