@@ -76,7 +76,7 @@ function HistoryRow({ p, settings }: { p: DailyPoint; settings: Settings }) {
           </span>
         </span>
         <span className="text-right text-sm leading-tight tabular-nums" data-testid="history-load">
-          {p.strengthLoad > 0 && <span className="block font-bold">{formatLoad(p.strengthLoad, 'strength')}</span>}
+          {p.strengthVolume > 0 && <span className="block font-bold">{formatLoad(p.strengthVolume, 'strength')}</span>}
           {p.cardioLoad > 0 && <span className="block font-bold">{formatLoad(p.cardioLoad, 'cardio')}</span>}
         </span>
       </Link>

@@ -38,10 +38,16 @@ export function normalizeExerciseName(name: string): string {
     .split(' ')
     .filter(Boolean);
   const last = words.length - 1;
-  if (last >= 0 && words[last].length > 3 && words[last].endsWith('s') && !words[last].endsWith('ss')) {
-    words[last] = words[last].slice(0, -1);
-  }
+  if (last >= 0) words[last] = singular(words[last]);
   return words.join(' ');
+}
+
+/** Drop an English plural ending: presses → press, crunches → crunch, squats → squat; "press" stays. */
+function singular(word: string): string {
+  if (word.length <= 3) return word;
+  if (/(ss|ch|sh|x)es$/.test(word)) return word.slice(0, -2);
+  if (word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  return word;
 }
 
 export function isBodyweightExercise(name: string, bodyweightExercises: string[] | undefined): boolean {
@@ -75,9 +81,21 @@ export function entryTonnage(entry: Pick<Entry, 'exercises'>, ctx?: LoadContext)
   return tonnage(entry.exercises, ctx);
 }
 
-/** Strength load of an entry: its tonnage (kg). Cardio entries contribute 0. */
-export function strengthLoad(entry: Pick<Entry, 'kind' | 'exercises'>, ctx?: LoadContext): number {
+/** Training volume of a strength entry: its tonnage in kg (everything lifted). Cardio entries contribute 0. */
+export function strengthVolume(entry: Pick<Entry, 'kind' | 'exercises'>, ctx?: LoadContext): number {
   return entry.kind === 'strength' ? tonnage(entry.exercises, ctx) : 0;
+}
+
+/**
+ * Knee strength load of an entry in kg = tonnage × the activity's knee-load
+ * factor (Legs / rehab 1, Push / Pull 0 by default). This is what the guidance uses.
+ */
+export function strengthLoad(
+  entry: Pick<Entry, 'kind' | 'exercises' | 'activityTypeId' | 'activityName'>,
+  ctx?: LoadContext,
+): number {
+  if (entry.kind !== 'strength') return 0;
+  return strengthVolume(entry, ctx) * entryKneeFactor(entry, ctx?.activityTypes);
 }
 
 /** Raw cardio minutes of an entry. Strength entries contribute 0. */

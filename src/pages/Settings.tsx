@@ -185,29 +185,27 @@ function SettingsForm({ initial, uid, onExport }: { initial: SettingsT; uid: str
                     value={t.kind}
                     onChange={(e) => {
                       const kind = e.target.value as ActivityKind
-                      update(kind === 'cardio' ? { kind, kneeFactor: t.kneeFactor ?? defaultKneeFactor(t) } : { kind })
+                      update({ kind, kneeFactor: t.kneeFactor ?? defaultKneeFactor(t) })
                     }}
                   >
                     <option value="cardio">Cardio</option>
                     <option value="strength">Strength</option>
                   </select>
                 </label>
-                {t.kind === 'cardio' && (
-                  <label className="block w-28">
+                <label className="block w-28">
                     <span className="text-xs text-stone-500">Knee load ×</span>
                     <input
                       className="input text-center"
                       type="number"
                       inputMode="decimal"
                       step="0.1"
-                      min="0.1"
+                      min="0"
                       max="5"
                       aria-label={`${t.name || `Activity ${i + 1}`} knee-load factor`}
                       value={Number.isFinite(t.kneeFactor) ? String(t.kneeFactor) : ''}
                       onChange={(e) => update({ kneeFactor: e.target.value === '' ? NaN : Number(e.target.value.replace(',', '.')) })}
                     />
                   </label>
-                )}
                 <button
                   type="button"
                   className="h-12 w-12 shrink-0 rounded-xl text-stone-500 ring-1 ring-stone-300 dark:ring-stone-700"
@@ -228,8 +226,11 @@ function SettingsForm({ initial, uid, onExport }: { initial: SettingsT; uid: str
           <Icon name="plus" /> Add activity type
         </button>
         <p className="text-xs text-stone-500">
-          Cardio load = minutes × knee-load factor (cycling = 1). Defaults: walking 0.5, cycling 1, rowing machine 1.2, running 1.5, sport 1.5, kitesurfing 2 —
-          starting points to adjust with your physio. Changing a factor re-weights past sessions too. Past entries keep the name they were logged with.
+          The knee-load factor sets how much an activity counts towards the knee guidance. Cardio: minutes × factor (cycling = 1; walking 0.5,
+          rowing machine 1.2, running 1.5, sport 1.5, kitesurfing 2). Strength: kg lifted × factor — Legs day and knee rehab 1, Push day and
+          Pull day 0, so upper-body work is logged as training volume without setting off knee warnings (raise Pull day if it includes
+          deadlifts or RDLs). Starting points to adjust with your physio. Changing a factor re-weights past sessions too. Past entries keep
+          the name they were logged with.
         </p>
       </section>
 

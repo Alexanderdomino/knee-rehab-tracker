@@ -99,7 +99,9 @@ export function Stats() {
   // Stable colour per activity: settings order first, then any legacy names.
   const cardioTotals: Record<string, number> = {}
   const exerciseTotals: Record<string, number> = {}
+  const activityTotals: Record<string, number> = {}
   for (const w of weeksVisible) {
+    for (const [k, v] of Object.entries(w.volumeByActivity)) activityTotals[k] = (activityTotals[k] ?? 0) + v
     for (const [k, v] of Object.entries(w.cardioByType)) cardioTotals[k] = (cardioTotals[k] ?? 0) + v
     for (const [k, v] of Object.entries(w.tonnageByExercise)) exerciseTotals[k] = (exerciseTotals[k] ?? 0) + v
   }
@@ -108,6 +110,10 @@ export function Stats() {
   const cardioKeys = cardioTypes.slice(0, SERIES.length - 1)
   // Biggest exercises get their own colour; sorted by name so a colour stays with its exercise.
   const exerciseKeys = topKeys(exerciseTotals, SERIES.length - 1).sort((a, b) => a.localeCompare(b))
+  // Training volume per strength day, in the order of the activity list (e.g. Push, Pull, Legs).
+  const volumeTypes = settings.activityTypes.map((t) => t.name).filter((name) => (activityTotals[name] ?? 0) > 0)
+  for (const k of Object.keys(activityTotals)) if (!volumeTypes.includes(k) && activityTotals[k] > 0) volumeTypes.push(k)
+  const volumeKeys = volumeTypes.slice(0, SERIES.length - 1)
   const withOther = (keys: string[], all: string[]) => (all.length > keys.length ? [...keys, 'Other'] : keys)
 
   return (
@@ -188,9 +194,24 @@ export function Stats() {
         </section>
       )}
 
+      {volumeKeys.length > 0 && (
+        <section className="card">
+          <h2 className="section-title">Training volume by day per week (kg)</h2>
+          <BreakdownChart
+            rows={foldRows(weeksVisible, (w) => w.volumeByActivity, volumeKeys)}
+            types={withOther(volumeKeys, volumeTypes)}
+            unit="kg"
+            testId="breakdown-volume"
+          />
+          <p className="mt-2 text-xs text-stone-500">
+            Everything you lifted, including days that don’t count as knee load (knee-load factor 0, e.g. Push and Pull day).
+          </p>
+        </section>
+      )}
+
       {exerciseKeys.length > 0 && (
         <section className="card">
-          <h2 className="section-title">Strength by exercise per week (kg)</h2>
+          <h2 className="section-title">Training volume by exercise per week (kg)</h2>
           <BreakdownChart
             rows={foldRows(weeksVisible, (w) => w.tonnageByExercise, exerciseKeys)}
             types={withOther(exerciseKeys, Object.keys(exerciseTotals).filter((k) => exerciseTotals[k] > 0))}
@@ -251,11 +272,12 @@ function WeeklyTable({ weeks }: { weeks: WeekSummary[] }) {
   const pctCell = (pct: number | null) => (pct === null ? '–' : `${pct > 0 ? '+' : ''}${Math.round(pct)}%`)
   return (
     <div className="-mx-4 overflow-x-auto px-4">
-      <table className="w-full min-w-[620px] text-sm tabular-nums" data-testid="weekly-table">
+      <table className="w-full min-w-[700px] text-sm tabular-nums" data-testid="weekly-table">
         <thead>
           <tr className="text-left text-xs text-stone-500">
             <th className="py-1 pr-2 font-semibold">Week of</th>
-            <th className="px-1 text-right font-semibold">Strength kg</th>
+            <th className="px-1 text-right font-semibold">Volume kg</th>
+            <th className="px-1 text-right font-semibold">Knee kg</th>
             <th className="px-1 text-right font-semibold">WoW</th>
             <th className="px-1 text-right font-semibold">Cardio knee-min</th>
             <th className="px-1 text-right font-semibold">WoW</th>
@@ -271,6 +293,7 @@ function WeeklyTable({ weeks }: { weeks: WeekSummary[] }) {
             return (
               <tr key={w.weekStart} className="border-t border-stone-200 dark:border-stone-800">
                 <td className="py-2 pr-2">{formatShort(w.weekStart)}</td>
+                <td className="px-1 text-right" data-testid="week-volume">{Math.round(w.strengthVolume).toLocaleString('en-US')}</td>
                 <td className="px-1 text-right" data-testid="week-strength">{Math.round(w.strengthLoad).toLocaleString('en-US')}</td>
                 <td className={`px-1 text-right ${over(w.strengthWowPct) ? bad : ''}`}>{pctCell(w.strengthWowPct)}</td>
                 <td className="px-1 text-right" data-testid="week-cardio">{Math.round(w.cardioLoad)}</td>
@@ -286,7 +309,7 @@ function WeeklyTable({ weeks }: { weeks: WeekSummary[] }) {
           })}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-stone-500">Highlighted cells broke a rule (WoW above +{settings.maxWeeklyIncreasePct}%, pain over threshold). Average pain counts unlogged days as 0.</p>
+      <p className="mt-2 text-xs text-stone-500">Volume = everything lifted; Knee kg = volume × each day’s knee-load factor (what the guidance uses). Highlighted cells broke a rule (WoW above +{settings.maxWeeklyIncreasePct}%, pain over threshold). Average pain counts unlogged days as 0.</p>
     </div>
   )
 }

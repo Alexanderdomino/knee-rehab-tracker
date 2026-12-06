@@ -83,6 +83,16 @@ describe('buildDailySeries gap filling', () => {
     expect(after[0].tonnageByExercise).toEqual({ 'Bulgarian split squat': 2400 });
   });
 
+  it('keeps training volume per activity and knee-weighted strength load separately', () => {
+    const s = series([], [
+      strengthEntry('2026-06-01', 1800, { activityTypeId: 'push', activityName: 'Push day', exercises: [{ name: 'Bench press', sets: 3, reps: 10, loadKg: 60 }] }),
+      strengthEntry('2026-06-01', 2400, { activityTypeId: 'legs', activityName: 'Legs day', exercises: [{ name: 'Squat', sets: 3, reps: 10, loadKg: 80 }] }),
+    ], '2026-06-01');
+    expect(s[0]).toMatchObject({ strengthVolume: 4200, strengthLoad: 2400 });
+    expect(s[0].volumeByActivity).toEqual({ 'Push day': 1800, 'Legs day': 2400 });
+    expect(s[0].tonnageByExercise).toEqual({ 'Bench press': 1800, Squat: 2400 });
+  });
+
   it('daily score takes precedence over session pain', () => {
     const s = series([{ date: '2026-06-01', pain: 1 }], [entry('2026-06-01', { painDuring: 4 })], '2026-06-01');
     expect(s[0].pain).toBe(1);

@@ -224,9 +224,10 @@ function EntryFormInner({
     })
   const duration = num(d.durationMin)
   // Load preview: tonnage for strength, minutes for cardio.
-  const kneeFactor = type && !strength ? kneeFactorOf(type) : 1
+  const kneeFactor = type ? kneeFactorOf(type) : 1
   const minutes = Number.isFinite(duration) ? duration : 0
-  const loadLabel = strength ? formatLoad(tonnage(exercises, loadCtx), 'strength') : formatLoad(minutes * kneeFactor, 'cardio')
+  const volume = tonnage(exercises, loadCtx)
+  const loadLabel = strength ? formatLoad(volume, 'strength') : formatLoad(minutes * kneeFactor, 'cardio')
 
   const updateExercise = (i: number, patch: Partial<ExerciseDraft>) =>
     set('exercises', d.exercises.map((y, j) => (j === i ? { ...y, ...patch } : y)))
@@ -557,11 +558,16 @@ function EntryFormInner({
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t border-stone-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-stone-800 dark:bg-stone-900/95">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           <div className="text-sm leading-tight">
-            <span className="block text-xs text-stone-500">{strength ? 'Strength load' : 'Cardio load'}</span>
+            <span className="block text-xs text-stone-500">{strength ? 'Volume' : 'Cardio load'}</span>
             <span className="text-lg font-bold tabular-nums" data-testid="form-load">{loadLabel}</span>
             {!strength && (
               <span className="block text-xs text-stone-500" data-testid="form-load-detail">
                 {minutes} min × {kneeFactor} knee-load factor
+              </span>
+            )}
+            {strength && kneeFactor !== 1 && (
+              <span className="block text-xs text-stone-500" data-testid="form-load-detail">
+                Knee load {formatLoad(volume * kneeFactor, 'strength')} (× {kneeFactor})
               </span>
             )}
           </div>

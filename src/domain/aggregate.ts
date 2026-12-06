@@ -8,8 +8,10 @@ export interface WeekSummary {
   /** Number of calendar days of this week inside the series (≤ 7). */
   daysInRange: number;
   daysLogged: number;
-  /** Strength tonnage (kg) for the week. */
+  /** Knee strength load (kg, tonnage × knee factor) for the week. */
   strengthLoad: number;
+  /** Training volume (raw tonnage, kg) for the week, all strength work. */
+  strengthVolume: number;
   /** Cardio load (knee-minutes) for the week. */
   cardioLoad: number;
   /** Week-over-week % change per stream; null if no previous week or its load was 0. */
@@ -21,6 +23,7 @@ export interface WeekSummary {
   daysOverThreshold: number;
   cardioByType: Record<string, number>;
   tonnageByExercise: Record<string, number>;
+  volumeByActivity: Record<string, number>;
 }
 
 export function pctChange(prev: number, curr: number): number | null {
@@ -46,6 +49,7 @@ export function weeklySummaries(series: DailyPoint[], settings: Settings): WeekS
         daysInRange: 0,
         daysLogged: 0,
         strengthLoad: 0,
+        strengthVolume: 0,
         cardioLoad: 0,
         strengthWowPct: null,
         cardioWowPct: null,
@@ -54,12 +58,14 @@ export function weeklySummaries(series: DailyPoint[], settings: Settings): WeekS
         daysOverThreshold: 0,
         cardioByType: {},
         tonnageByExercise: {},
+        volumeByActivity: {},
         painSum: 0,
       };
     }
     current.daysInRange += 1;
     if (p.logged) current.daysLogged += 1;
     current.strengthLoad += p.strengthLoad;
+    current.strengthVolume += p.strengthVolume;
     current.cardioLoad += p.cardioLoad;
     current.painSum += p.pain;
     const dayMax = Math.max(p.pain, p.maxSessionPain ?? 0);
@@ -70,6 +76,9 @@ export function weeklySummaries(series: DailyPoint[], settings: Settings): WeekS
     }
     for (const [k, v] of Object.entries(p.tonnageByExercise)) {
       current.tonnageByExercise[k] = (current.tonnageByExercise[k] ?? 0) + v;
+    }
+    for (const [k, v] of Object.entries(p.volumeByActivity)) {
+      current.volumeByActivity[k] = (current.volumeByActivity[k] ?? 0) + v;
     }
   }
   flush();

@@ -26,6 +26,8 @@ describe('default activity types', () => {
     expect(DEFAULT_ACTIVITY_TYPES.find((t) => t.id === 'rowing')).toMatchObject({ name: 'Rowing machine', kind: 'cardio', kneeFactor: 1.2 });
     const factors = Object.fromEntries(DEFAULT_ACTIVITY_TYPES.filter((t) => t.kind === 'cardio').map((t) => [t.id, t.kneeFactor]));
     expect(factors).toEqual({ cycling: 1, rowing: 1.2, running: 1.5, walking: 0.5, kitesurfing: 2, sport: 1.5, other: 1 });
+    const strength = Object.fromEntries(DEFAULT_ACTIVITY_TYPES.filter((t) => t.kind === 'strength').map((t) => [t.name, t.kneeFactor]));
+    expect(strength).toEqual({ 'Knee rehab / strength': 1, 'Push day': 0, 'Pull day': 0, 'Legs day': 1 });
   });
 
   it('default factor by id, then by name, else 1', () => {
@@ -35,6 +37,9 @@ describe('default activity types', () => {
     expect(defaultKneeFactor({ id: 'erg-x1', name: 'Ergometer' })).toBe(1.2);
     expect(defaultKneeFactor({ id: 'c2-ab', name: 'Concept2' })).toBe(1.2);
     expect(defaultKneeFactor({ id: 'yoga-1', name: 'Yoga' })).toBe(1);
+    expect(defaultKneeFactor({ id: 'ppl-1', name: 'Push' })).toBe(0);
+    expect(defaultKneeFactor({ id: 'ppl-2', name: 'Pull (back + biceps)' })).toBe(0);
+    expect(defaultKneeFactor({ id: 'ppl-3', name: 'Legs' })).toBe(1);
     expect(defaultKneeFactor({ id: 'arrows-1', name: 'Archery arrows' })).toBe(1);
   });
 
@@ -49,9 +54,11 @@ describe('withDefaults migration of stored settings', () => {
   it('adds knee factors, Rowing (after Cycling) and Kitesurfing (after Walking) to an older saved list', () => {
     const s = withDefaults({ activityTypes: OLD_TYPES });
     expect(s.typesVersion).toBe(TYPES_VERSION);
-    expect(s.activityTypes.map((t) => t.id)).toEqual(['rehab', 'cycling', 'rowing', 'running', 'walking', 'kitesurfing', 'sport', 'other']);
+    expect(s.activityTypes.map((t) => t.id)).toEqual([
+      'rehab', 'push', 'pull', 'legs', 'cycling', 'rowing', 'running', 'walking', 'kitesurfing', 'sport', 'other',
+    ]);
     expect(s.activityTypes.find((t) => t.id === 'walking')!.kneeFactor).toBe(0.5);
-    expect(s.activityTypes.find((t) => t.id === 'rehab')!.kneeFactor).toBeUndefined();
+    expect(s.activityTypes.find((t) => t.id === 'rehab')!.kneeFactor).toBe(1);
   });
 
   it('keeps factors the user already set and does not duplicate a self-made kite activity', () => {
@@ -65,23 +72,48 @@ describe('withDefaults migration of stored settings', () => {
       { id: 'cycling', name: 'Cycling', kind: 'cardio', kneeFactor: 0.8 },
       { id: 'rowing', name: 'Rowing machine', kind: 'cardio', kneeFactor: 1.2 },
       { id: 'kitesurfing-x1y2z', name: 'Kite surfing', kind: 'cardio', kneeFactor: 2 },
+      { id: 'push', name: 'Push day', kind: 'strength', kneeFactor: 0 },
+      { id: 'pull', name: 'Pull day', kind: 'strength', kneeFactor: 0 },
+      { id: 'legs', name: 'Legs day', kind: 'strength', kneeFactor: 1 },
     ]);
   });
 
-  it('a list saved at version 2 only gets Rowing: a deleted Kitesurfing stays deleted', () => {
+  it('a list saved at version 2 gets Rowing and PPL days: a deleted Kitesurfing stays deleted', () => {
     const v2 = [
       { id: 'rehab', name: 'Knee rehab / strength', kind: 'strength' as const },
       { id: 'cycling', name: 'Cycling', kind: 'cardio' as const, kneeFactor: 1 },
       { id: 'walking', name: 'Walking', kind: 'cardio' as const, kneeFactor: 0.5 },
     ];
     const s = withDefaults({ activityTypes: v2, typesVersion: 2 });
-    expect(s.activityTypes.map((t) => t.id)).toEqual(['rehab', 'cycling', 'rowing', 'walking']);
+    expect(s.activityTypes.map((t) => t.id)).toEqual(['rehab', 'push', 'pull', 'legs', 'cycling', 'rowing', 'walking']);
+    expect(s.activityTypes[0].kneeFactor).toBe(1);
   });
 
   it('does not duplicate a self-made rowing activity', () => {
     const own = [{ id: 'concept2-q9', name: 'Concept2 row', kind: 'cardio' as const, kneeFactor: 1.4 }];
     const s = withDefaults({ activityTypes: own, typesVersion: 2 });
-    expect(s.activityTypes).toEqual(own);
+    expect(s.activityTypes.filter((t) => t.kind === 'cardio')).toEqual(own);
+  });
+
+  it('a list saved at version 3 only gets the PPL days, and an existing "Legs" activity is kept', () => {
+    const v3 = [
+      { id: 'rehab', name: 'Knee rehab / strength', kind: 'strength' as const },
+      { id: 'leg-day-x', name: 'Leg day', kind: 'strength' as const, kneeFactor: 0.8 },
+      { id: 'cycling', name: 'Cycling', kind: 'cardio' as const, kneeFactor: 1 },
+    ];
+    const s = withDefaults({ activityTypes: v3, typesVersion: 3 });
+    expect(s.activityTypes.map((t) => [t.id, t.kneeFactor])).toEqual([
+      ['rehab', 1],
+      ['push', 0],
+      ['pull', 0],
+      ['leg-day-x', 0.8],
+      ['cycling', 1],
+    ]);
+  });
+
+  it('a list saved at version 4 is left alone', () => {
+    const v4 = [{ id: 'rehab', name: 'Knee rehab / strength', kind: 'strength' as const, kneeFactor: 1 }];
+    expect(withDefaults({ activityTypes: v4, typesVersion: 4 }).activityTypes).toEqual(v4);
   });
 
   it('respects the user’s list once saved at the current version (e.g. Kitesurfing removed)', () => {
@@ -111,15 +143,15 @@ describe('body weight settings', () => {
 });
 
 describe('validateSettings', () => {
-  it('requires a knee factor of 0.1–5 on cardio types', () => {
+  it('requires a knee factor of 0–5 on every activity (0 = not knee load)', () => {
     const withFactor = (kneeFactor: number) => ({
       ...DEFAULT_SETTINGS,
       activityTypes: [{ id: 'kitesurfing', name: 'Kitesurfing', kind: 'cardio' as const, kneeFactor }],
     });
     expect(validateSettings(withFactor(2))).toEqual([]);
-    expect(validateSettings(withFactor(0.1))).toEqual([]);
+    expect(validateSettings(withFactor(0))).toEqual([]);
     expect(validateSettings(withFactor(5))).toEqual([]);
-    expect(validateSettings(withFactor(0))).toEqual(['Knee-load factor for Kitesurfing must be 0.1–5.']);
+    expect(validateSettings(withFactor(-1))).toEqual(['Knee-load factor for Kitesurfing must be 0–5.']);
     expect(validateSettings(withFactor(6))).toHaveLength(1);
     expect(validateSettings(withFactor(NaN))).toHaveLength(1);
   });

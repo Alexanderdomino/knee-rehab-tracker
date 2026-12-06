@@ -13,6 +13,7 @@ import { ToastProvider } from './state/toast'
 
 // Charts (Recharts) are the heaviest dependency: load them only on the Stats tab.
 const Stats = lazy(() => import('./pages/Stats').then((m) => ({ default: m.Stats })))
+const Exercises = lazy(() => import('./pages/Exercises').then((m) => ({ default: m.Exercises })))
 
 function ErrorBanner() {
   const { error } = useData()
@@ -43,6 +44,14 @@ function Gate() {
             element={
               <Suspense fallback={<p className="py-10 text-center text-stone-500">Loading charts…</p>}>
                 <Stats />
+              </Suspense>
+            }
+          />
+          <Route
+            path="exercises"
+            element={
+              <Suspense fallback={<p className="py-10 text-center text-stone-500">Loading…</p>}>
+                <Exercises />
               </Suspense>
             }
           />

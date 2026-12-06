@@ -6,3 +6,4 @@ export * from './series';
 export * from './aggregate';
 export * from './guidance';
 export * from './csv';
+export * from './exercises';
