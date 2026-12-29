@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   bbbSets,
   MY_WENDLER,
@@ -66,7 +66,7 @@ function slug(name: string) {
 
 export function Settings() {
   const { settings, uid, series, entries, today, loading } = useData()
-  if (loading) return <p className="py-10 text-center text-stone-500">Loading…</p>
+  if (loading) return <p className="py-10 text-center text-muted">Loading…</p>
   // Every exercise logged or on a programme template, once (normalised name).
   const exerciseNames: string[] = []
   const seen = new Set<string>()
@@ -88,10 +88,24 @@ export function Settings() {
       uid={uid}
       exerciseNames={exerciseNames}
       onExport={(kind) => {
-        if (kind === 'daily') downloadText(`knee-tracker-daily-${today}.csv`, dailyCsv(series))
-        else downloadText(`knee-tracker-entries-${today}.csv`, entriesCsv(entries, settings))
+        if (kind === 'daily') downloadText(`kilo-daily-${today}.csv`, dailyCsv(series))
+        else downloadText(`kilo-entries-${today}.csv`, entriesCsv(entries, settings))
       }}
     />
+  )
+}
+
+/** A row in the settings list that folds out to its fields. */
+function Group({ title, detail, children, ...rest }: { title: string; detail: string; children: ReactNode; 'data-testid'?: string }) {
+  return (
+    <details className="group/row" {...rest}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3">
+        <h2 className="flex-1 font-medium">{title}</h2>
+        <span className="text-right text-sm text-muted">{detail}</span>
+        <Icon name="chevron" width={18} height={18} className="shrink-0 text-faint transition group-open/row:rotate-90" />
+      </summary>
+      <div className="space-y-4 pt-1 pb-5">{children}</div>
+    </details>
   )
 }
 
@@ -180,8 +194,8 @@ function SettingsForm({
     <div className="space-y-4 pb-6">
       <PageHeader title="Settings" />
 
-      <section className="card space-y-3">
-        <h2 className="section-title">Guidance thresholds</h2>
+      <div className="card divide-y divide-line py-0!">
+      <Group title="Pain and load limits" detail={`Pain limit ${values.painThreshold}`}>
         {FIELDS.map((f) => (
           <label key={f.key} className="block">
             <span className="label">{f.label}</span>
@@ -195,15 +209,14 @@ function SettingsForm({
               value={values[f.key]}
               onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
             />
-            {f.hint && <span className="mt-1 block text-xs text-stone-500">{f.hint}</span>}
+            {f.hint && <span className="mt-1 block text-xs text-muted">{f.hint}</span>}
           </label>
         ))}
-      </section>
+      </Group>
 
-      <section className="card space-y-3" data-testid="wendler-settings">
-        <h2 className="section-title">5/3/1 program</h2>
+      <Group title="5/3/1 program" detail={wendlerOn ? `Week ${w.week}, 1RM ${w.oneRepMax} kg` : 'Off'} data-testid="wendler-settings">
         <label className="flex min-h-11 items-center gap-3 text-sm">
-          <input type="checkbox" className="h-5 w-5 accent-teal-700" checked={wendlerOn} onChange={(e) => setWendlerOn(e.target.checked)} />
+          <input type="checkbox" className="h-5 w-5 shrink-0 accent-brand" checked={wendlerOn} onChange={(e) => setWendlerOn(e.target.checked)} />
           Use Wendler 5/3/1 (calculates the main lift’s sets for each session)
         </label>
         {wendlerOn && (
@@ -213,9 +226,9 @@ function SettingsForm({
                 [
                   ['lift', 'Lift', 'text'],
                   ['oneRepMax', '1RM (kg)', 'number'],
-                  ['tmPercent', 'Training max (% of 1RM)', 'number'],
+                  ['tmPercent', 'Training max (%)', 'number'],
                   ['roundToKg', 'Round to (kg)', 'number'],
-                  ['cycleIncrementKg', '1RM increase per cycle (kg)', 'number'],
+                  ['cycleIncrementKg', 'Add per cycle (kg)', 'number'],
                   ['bbbPercent', 'BBB 5 × 10 (% of TM)', 'number'],
                 ] as const
               ).map(([k, label, type]) => (
@@ -244,7 +257,7 @@ function SettingsForm({
                     </option>
                   ))}
               </select>
-              <span className="mt-1 block text-xs text-stone-500">
+              <span className="mt-1 block text-xs text-muted">
                 Moves on automatically when you save a 5/3/1 session; after the last week a new cycle starts with the higher 1RM. Set it back
                 here to repeat a week (e.g. after being ill).
               </span>
@@ -252,7 +265,7 @@ function SettingsForm({
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input
                 type="checkbox"
-                className="h-5 w-5 accent-teal-700"
+                className="h-5 w-5 shrink-0 accent-brand"
                 checked={wFlags.deload}
                 onChange={(e) => {
                   setWFlags((f) => ({ ...f, deload: e.target.checked }))
@@ -264,7 +277,7 @@ function SettingsForm({
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input
                 type="checkbox"
-                className="h-5 w-5 accent-teal-700"
+                className="h-5 w-5 shrink-0 accent-brand"
                 checked={wFlags.backoffSet}
                 onChange={(e) => setWFlags((f) => ({ ...f, backoffSet: e.target.checked }))}
               />
@@ -293,7 +306,7 @@ function SettingsForm({
               ))}
             </div>
             {preview ? (
-              <div className="rounded-xl bg-stone-50 p-3 text-sm ring-1 ring-stone-200 dark:bg-stone-950 dark:ring-stone-800" data-testid="wendler-preview">
+              <div className="rounded-2xl border border-line p-3 text-sm " data-testid="wendler-preview">
                 <p>
                   <span className="font-semibold">Next 5/3/1 session</span> (week {preview.week}, TM {preview.tm} kg): {preview.main}
                 </p>
@@ -302,14 +315,13 @@ function SettingsForm({
                 </p>
               </div>
             ) : (
-              <p className="text-sm text-stone-500">Fill in valid values to see the next session.</p>
+              <p className="text-sm text-muted">Fill in valid values to see the next session.</p>
             )}
           </>
         )}
-      </section>
+      </Group>
 
-      <section className="card space-y-3">
-        <h2 className="section-title">Body weight</h2>
+      <Group title="Body weight" detail={bodyweight ? `${bodyweight} kg` : 'Not set'}>
         <label className="block">
           <span className="label">Your body weight (kg)</span>
           <input
@@ -322,7 +334,7 @@ function SettingsForm({
             placeholder="e.g. 80"
             onChange={(e) => setBodyweight(e.target.value)}
           />
-          <span className="mt-1 block text-xs text-stone-500">
+          <span className="mt-1 block text-xs text-muted">
             Added to every set of the exercises below, so for those you only log extra weight (dumbbells etc.). It applies to past sessions too, so
             switching doesn’t make your load jump.
           </span>
@@ -330,15 +342,15 @@ function SettingsForm({
         <div>
           <span className="label">Bodyweight exercises</span>
           {bwExercises.length === 0 ? (
-            <p className="text-sm text-stone-500">None yet. Add one here or tick “Uses body weight” on an exercise when logging.</p>
+            <p className="text-sm text-muted">None yet. Add one here or tick “Uses body weight” on an exercise when logging.</p>
           ) : (
             <ul className="flex flex-wrap gap-2" data-testid="bodyweight-exercises">
               {bwExercises.map((name) => (
-                <li key={name} className="flex items-center gap-1 rounded-full bg-stone-100 py-1 pr-1 pl-3 text-sm dark:bg-stone-800">
+                <li key={name} className="flex items-center gap-1 rounded-full bg-fill py-1 pr-1 pl-3 text-sm">
                   {name}
                   <button
                     type="button"
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-stone-500"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-muted"
                     aria-label={`Remove ${name} from bodyweight exercises`}
                     onClick={() => setBwExercises(bwExercises.filter((b) => b !== name))}
                   >
@@ -366,22 +378,17 @@ function SettingsForm({
               Add
             </button>
           </div>
-          <p className="mt-1 text-xs text-stone-500">Matched ignoring capitals, spacing, notes in brackets and a plural “s”.</p>
+          <p className="mt-1 text-xs text-muted">Matched ignoring capitals, spacing, notes in brackets and a plural “s”.</p>
         </div>
-      </section>
+      </Group>
 
-      <section className="card space-y-2" data-testid="knee-exercise-settings">
-        <h2 className="section-title">Knee load per exercise</h2>
-        <p className="text-xs text-stone-500">
+      <Group title="Knee load per exercise" detail={`${exerciseNames.length} exercises`} data-testid="knee-exercise-settings">
+        <p className="text-xs text-muted">
           Leg exercises count towards the knee guidance even on push and pull days: squats, split squats, leg press and leg extensions × 1,
           leg curls × 0.5, hip hinges and thrusts (RDL, hip thrust) × 0.3, calf raises × 0. Other exercises use their day’s factor. Enter a
           number to override one exercise; leave it empty for the automatic value. Applies to past sessions too.
         </p>
-        <details>
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-teal-700 dark:text-teal-400">
-            Show {exerciseNames.length} exercises
-          </summary>
-          <ul className="divide-y divide-stone-200 dark:divide-stone-800">
+          <ul className="divide-y divide-line">
             {exerciseNames.map((name) => {
               const key = normalizeExerciseName(name)
               const auto = exerciseKneeFactor(name)
@@ -389,7 +396,7 @@ function SettingsForm({
                 <li key={key} className="flex items-center gap-3 py-2">
                   <span className="flex-1 text-sm">
                     {name}
-                    <span className="block text-xs text-stone-500">
+                    <span className="block text-xs text-muted">
                       {auto ? `auto × ${auto.factor} (${auto.label})` : 'auto: the day’s factor'}
                     </span>
                   </span>
@@ -409,15 +416,13 @@ function SettingsForm({
               )
             })}
           </ul>
-        </details>
-      </section>
+      </Group>
 
-      <section className="card space-y-2">
-        <h2 className="section-title">Activity types</h2>
+      <Group title="Activities" detail={String(types.length)}>
         {types.map((t, i) => {
           const update = (patch: Partial<ActivityType>) => setTypes(types.map((x, j) => (j === i ? { ...x, ...patch } : x)))
           return (
-            <div key={t.id} className="space-y-2 rounded-xl bg-stone-50 p-2 ring-1 ring-stone-200 dark:bg-stone-950 dark:ring-stone-800" data-testid="activity-type-row">
+            <div key={t.id} className="space-y-2 rounded-2xl border border-line p-3" data-testid="activity-type-row">
               <input
                 className="input"
                 aria-label={`Activity ${i + 1} name`}
@@ -426,7 +431,7 @@ function SettingsForm({
               />
               <div className="flex items-end gap-2">
                 <label className="block flex-1">
-                  <span className="text-xs text-stone-500">Type</span>
+                  <span className="text-xs text-muted">Type</span>
                   <select
                     className="input"
                     aria-label={`Activity ${i + 1} kind`}
@@ -441,7 +446,7 @@ function SettingsForm({
                   </select>
                 </label>
                 <label className="block w-28">
-                    <span className="text-xs text-stone-500">Knee load ×</span>
+                    <span className="text-xs text-muted">Knee load ×</span>
                     <input
                       className="input text-center"
                       type="number"
@@ -456,7 +461,7 @@ function SettingsForm({
                   </label>
                 <button
                   type="button"
-                  className="h-12 w-12 shrink-0 rounded-xl text-stone-500 ring-1 ring-stone-300 dark:ring-stone-700"
+                  className="h-12 w-12 shrink-0 rounded-xl text-muted"
                   aria-label={`Remove ${t.name}`}
                   onClick={() => setTypes(types.filter((_, j) => j !== i))}
                 >
@@ -473,14 +478,15 @@ function SettingsForm({
         >
           <Icon name="plus" /> Add activity type
         </button>
-        <p className="text-xs text-stone-500">
+        <p className="text-xs text-muted">
           The knee-load factor sets how much an activity counts towards the knee guidance. Cardio: minutes × factor (cycling = 1; walking 0.5,
           rowing machine 1.2, running 1.5, sport 1.5, kitesurfing 2). Strength: kg lifted × factor — Legs day and knee rehab 1, Push day and
           Pull day 0, so upper-body work is logged as training volume without setting off knee warnings (raise Pull day if it includes
           deadlifts or RDLs). Starting points to adjust with your physio. Changing a factor re-weights past sessions too. Past entries keep
           the name they were logged with.
         </p>
-      </section>
+      </Group>
+      </div>
 
       {errors.length > 0 && (
         <ul role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
@@ -495,7 +501,7 @@ function SettingsForm({
         </button>
         <button
           type="button"
-          className="btn-secondary"
+          className="btn bg-surface text-accent"
           onClick={() => {
             if (window.confirm('Reset all thresholds to defaults? Activity types are kept.')) {
               setValues(Object.fromEntries(FIELDS.map((f) => [f.key, String(DEFAULTS[f.key])])) as Record<NumKey, string>)
@@ -525,7 +531,7 @@ function SettingsForm({
 
       <section className="card space-y-2">
         <h2 className="section-title">Export</h2>
-        <p className="text-sm text-stone-600 dark:text-stone-400">
+        <p className="text-sm text-muted">
           Daily CSV has one row per calendar day from your first log to today; days you didn’t log are included as pain 0 / load 0 with
           <code className="mx-1">logged = no</code>.
         </p>
@@ -539,8 +545,8 @@ function SettingsForm({
 
       <section className="card space-y-2">
         <h2 className="section-title">Account</h2>
-        <p className="text-sm text-stone-600 dark:text-stone-400">Signed in as {user?.email ?? user?.displayName}</p>
-        <button type="button" className="btn-danger w-full" onClick={() => signOutUser()}>
+        <p className="text-sm text-muted">Signed in as {user?.email ?? user?.displayName}</p>
+        <button type="button" className="btn-secondary w-full text-red-700! dark:text-red-400!" onClick={() => signOutUser()}>
           Sign out
         </button>
       </section>

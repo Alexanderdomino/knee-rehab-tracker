@@ -30,8 +30,8 @@ export function PainScale({ value, onChange, settings, label, allowClear, min = 
             aria-checked={selected}
             aria-label={`${label} ${v}`}
             onClick={() => onChange(selected && allowClear ? null : v)}
-            className={`${size === 'lg' ? 'h-14 text-xl' : 'h-12 text-lg'} rounded-xl font-bold tabular-nums ring-1 transition active:scale-95 ${
-              selected ? `${ZONE_FILL[zone]} ring-2 ring-stone-900 dark:ring-white` : ZONE_SOFT[zone]
+            className={`${size === 'lg' ? 'h-14 text-xl' : 'h-12 text-lg'} rounded-2xl font-semibold tabular-nums transition active:scale-95 ${
+              selected ? `${ZONE_FILL[zone]} ring-2 ring-ink ring-offset-2 ring-offset-surface` : ZONE_SOFT[zone]
             }`}
           >
             {v}
@@ -54,7 +54,7 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-800">
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-xl bg-fill p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -62,10 +62,10 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`min-h-11 flex-1 rounded-lg px-2 text-sm font-semibold transition ${
+          className={`min-h-11 flex-1 rounded-[10px] px-2 text-sm font-semibold transition ${
             value === o.value
-              ? 'bg-white text-stone-900 shadow-sm dark:bg-stone-600 dark:text-white'
-              : 'text-stone-600 dark:text-stone-300'
+              ? 'bg-surface text-ink shadow-sm dark:bg-white/20'
+              : 'text-muted'
           }`}
         >
           {o.label}

@@ -1,25 +1,42 @@
 import { Link } from 'react-router'
 import { formatLoad, formatLong, painZone, type DailyPoint, type Settings } from '../domain'
-import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/Layout'
 import { ZONE_FILL } from '../components/zone'
+import { splitName } from '../lib/program'
 import { useData } from '../state/data'
+
+const monthName = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const weekday = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })
 
 export function History() {
   const { series, settings, loading } = useData()
-  if (loading) return <p className="py-10 text-center text-stone-500">Loading…</p>
-  const rows = [...series].reverse()
+  if (loading) return <p className="py-10 text-center text-muted">Loading…</p>
+  const months: { month: string; days: DailyPoint[] }[] = []
+  for (const p of [...series].reverse()) {
+    const month = monthName(p.date)
+    const current = months.at(-1)
+    if (current?.month === month) current.days.push(p)
+    else months.push({ month, days: [p] })
+  }
   return (
     <div>
       <PageHeader title="History" />
-      {rows.length === 0 ? (
-        <p className="card text-stone-600 dark:text-stone-400">Nothing logged yet. Log your knee pain on the Today screen to get started.</p>
+      {months.length === 0 ? (
+        <p className="card text-muted">Nothing here yet. Your first session or pain score starts the history.</p>
       ) : (
-        <ul className="space-y-2" data-testid="history-list">
-          {rows.map((p) => (
-            <HistoryRow key={p.date} p={p} settings={settings} />
+        <div className="space-y-7" data-testid="history-list">
+          {months.map(({ month, days }) => (
+            <section key={month}>
+              <h2 className="group-title">{month}</h2>
+              <ul className="card divide-y divide-line py-0!">
+                {days.map((p) => (
+                  <HistoryRow key={p.date} p={p} settings={settings} />
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   )
@@ -27,58 +44,50 @@ export function History() {
 
 function HistoryRow({ p, settings }: { p: DailyPoint; settings: Settings }) {
   const zone = painZone(p.pain, settings)
-  if (!p.logged) {
-    return (
-      <li>
-        <Link
-          to={`/day/${p.date}`}
-          className="flex min-h-14 items-center gap-3 rounded-2xl border-2 border-dashed border-stone-300 px-4 py-2 text-stone-500 dark:border-stone-700 dark:text-stone-500"
-          data-testid="history-row"
-          data-date={p.date}
-          data-logged="false"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-dashed border-stone-300 text-sm font-semibold dark:border-stone-700">
-            0
-          </span>
-          <span className="flex-1">
-            <span className="block text-sm font-medium">{formatLong(p.date)}</span>
-            <span className="block text-xs">Not logged · counted as pain 0, no load</span>
-          </span>
-          <Icon name="plus" className="text-stone-400" />
-        </Link>
-      </li>
-    )
-  }
+  const details = [
+    p.dailyPain === null && p.painLogged && 'Pain from session',
+    p.swelling && p.swelling !== 'none' && `${p.swelling} swelling`,
+  ].filter(Boolean)
   return (
     <li>
       <Link
         to={`/day/${p.date}`}
-        className="card flex min-h-16 items-center gap-3 py-3!"
+        className={`flex items-center gap-4 ${p.logged ? 'min-h-16 py-2.5' : 'min-h-12'}`}
         data-testid="history-row"
         data-date={p.date}
-        data-logged="true"
+        data-logged={p.logged ? 'true' : 'false'}
+        aria-label={p.logged ? undefined : `${formatLong(p.date)}, not logged`}
       >
-        <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-bold ${
-            p.painLogged ? ZONE_FILL[zone] : 'bg-stone-200 text-stone-600 dark:bg-stone-700 dark:text-stone-300'
-          }`}
-          aria-label={p.painLogged ? `Pain ${p.pain}, ${zone} zone` : 'Pain not logged'}
-          data-testid="history-pain"
-        >
-          {p.painLogged ? p.pain : '–'}
+        <span className={`w-9 shrink-0 text-center leading-tight ${p.logged ? '' : 'text-muted'}`}>
+          <span className="block text-xs text-muted">{weekday(p.date)}</span>
+          <span className={`block tabular-nums ${p.logged ? 'text-xl font-semibold' : ''}`}>{Number(p.date.slice(8))}</span>
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{formatLong(p.date)}</span>
-          <span className="block truncate text-sm text-stone-600 dark:text-stone-400">
-            {p.entries.length ? p.entries.map((e) => e.activityName).join(', ') : 'Rest day'}
-            {p.dailyPain === null && p.painLogged && ' · pain from session'}
-            {p.swelling && p.swelling !== 'none' && ` · ${p.swelling} swelling`}
-          </span>
-        </span>
-        <span className="text-right text-sm leading-tight tabular-nums" data-testid="history-load">
-          {p.strengthVolume > 0 && <span className="block font-bold">{formatLoad(p.strengthVolume, 'strength')}</span>}
-          {p.cardioLoad > 0 && <span className="block font-bold">{formatLoad(p.cardioLoad, 'cardio')}</span>}
-        </span>
+        {p.logged ? (
+          <>
+            <span className="min-w-0 flex-1 leading-snug">
+              <span className="block truncate font-medium">
+                {p.entries.length ? p.entries.map((e) => splitName(e.activityName).title).join(', ') : 'Rest day'}
+              </span>
+              <span className="block text-sm text-muted tabular-nums" data-testid="history-load">
+                {[p.strengthVolume > 0 && formatLoad(p.strengthVolume, 'strength'), p.cardioLoad > 0 && formatLoad(p.cardioLoad, 'cardio')]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              {details.length > 0 && <span className="block text-sm text-muted first-letter:uppercase">{details.join(' · ')}</span>}
+            </span>
+            {p.painLogged && (
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${ZONE_FILL[zone]}`}
+                aria-label={`Pain ${p.pain}, ${zone} zone`}
+                data-testid="history-pain"
+              >
+                {p.pain}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="flex-1 text-sm text-muted">Not logged</span>
+        )}
       </Link>
     </li>
   )

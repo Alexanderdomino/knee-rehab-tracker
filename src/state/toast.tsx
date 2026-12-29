@@ -20,13 +20,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4">
+      <div className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-50 flex flex-col items-center gap-2 px-4">
         {toasts.map((t) => (
           <div
             key={t.id}
             role={t.kind === 'error' ? 'alert' : 'status'}
-            className={`rounded-xl px-4 py-3 text-sm font-semibold shadow-lg ${
-              t.kind === 'error' ? 'bg-red-700 text-white' : 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+            className={`rounded-full px-5 py-3 text-sm font-semibold shadow-lg ${
+              t.kind === 'error' ? 'bg-red-700 text-white' : 'bg-ink text-canvas'
             }`}
           >
             {t.text}

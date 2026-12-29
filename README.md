@@ -1,4 +1,4 @@
-# Knee Rehab Tracker
+# Kilo
 
 A mobile-first PWA for tracking daily knee pain and training load while recovering from a knee injury, with a daily
 **GREEN / AMBER / RED** load guidance status based on your own thresholds.
@@ -155,6 +155,11 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
   the form shows "Counts as knee load × …" under each leg exercise.
 - **Templates:** an activity can carry a template of exercises (with targets). A day with a template follows it; other activities start
   from their last session.
+- **Today** opens with this week at a glance and the next programme day (the one after the last day you trained); *Start* goes straight into
+  the live workout, and tapping the card shows the plan first.
+- **Design:** colours are semantic tokens in `src/index.css` (`bg-surface`, `text-muted`, `bg-brand`, …) with light and dark values in one
+  place. The icon is `public/favicon.svg`; `npx tsx scripts/generate-icons.ts` renders the PNG sizes from it. An app already on an iPhone
+  Home Screen keeps its old name and icon until it is removed and added again.
 - **Live workout:** *Start workout* on a strength session for today opens a screen for training: one exercise open at a time, a tick per
   set, a rest timer from the last ticked set, and the next exercise opens when one is done. A new weight carries over to the remaining
   sets planned at the same weight. The workout is kept on the device after every change (`localStorage`), so locking the phone or
@@ -170,7 +175,7 @@ Entries logged before RPE was removed keep their stored RPE, but it's no longer 
 
 **Untracked days.** Any calendar day with no daily score and no sessions is filled in at read time as pain 0 / load 0. No placeholder documents are
 written. This applies everywhere: history, charts, weekly totals and averages, rolling loads, and the daily CSV (one row per day from your first log to
-today). These days are shown as *not logged* (dashed outlines, hollow chart dots, `logged = no` in the CSV) and **never** count as evidence for
+today). These days are shown as *not logged* (hollow chart dots, `logged = no` in the CSV) and **never** count as evidence for
 progressing.
 
 A day's pain for zones and charts is the daily score. If there's no daily score but a session has a “pain during” value, the highest one is used. A day

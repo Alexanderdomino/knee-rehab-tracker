@@ -27,12 +27,12 @@ export function Exercises() {
   const key = picked && catalog.some((c) => c.key === picked) ? picked : (catalog[0]?.key ?? null)
   const history = useMemo(() => (key ? exerciseHistory(entries, key, settings) : []), [entries, key, settings])
 
-  if (loading) return <p className="py-10 text-center text-stone-500">Loading…</p>
+  if (loading) return <p className="py-10 text-center text-muted">Loading…</p>
   if (catalog.length === 0) {
     return (
       <div>
         <PageHeader title="Exercises" />
-        <p className="card text-stone-600 dark:text-stone-400">
+        <p className="card text-muted">
           No exercises yet. Log a strength session (e.g. a push, pull or legs day) and every exercise shows up here with its history.
         </p>
       </div>
@@ -53,8 +53,8 @@ export function Exercises() {
     <div className="space-y-4">
       <PageHeader title="Exercises" />
       <label className="block">
-        <span className="label">Exercise</span>
-        <select className="input" value={key ?? ''} onChange={(e) => setPicked(e.target.value)} data-testid="exercise-picker">
+        <span className="sr-only">Exercise</span>
+        <select className="input bg-surface! font-semibold" value={key ?? ''} onChange={(e) => setPicked(e.target.value)} data-testid="exercise-picker">
           {catalog.map((c) => (
             <option key={c.key} value={c.key}>
               {c.name} ({c.sessions} session{c.sessions === 1 ? '' : 's'})
@@ -63,42 +63,42 @@ export function Exercises() {
         </select>
       </label>
 
-      <section className="grid grid-cols-3 gap-2" data-testid="exercise-stats">
-        <div className="card p-3!">
-          <p className="text-xs font-semibold text-stone-500 uppercase">Best set</p>
-          <p className="text-lg leading-tight font-bold tabular-nums" data-testid="exercise-best">
+      <section className="card grid grid-cols-3 divide-x divide-line px-0!" data-testid="exercise-stats">
+        <div className="px-4">
+          <p className="text-xs text-muted">Best set</p>
+          <p className="text-lg leading-tight font-semibold tabular-nums" data-testid="exercise-best">
             {best ? topSetText(best) : '–'}
           </p>
         </div>
-        <div className="card p-3!">
-          <p className="text-xs font-semibold text-stone-500 uppercase">Sessions</p>
-          <p className="text-lg font-bold tabular-nums">{history.length}</p>
+        <div className="px-4">
+          <p className="text-xs text-muted">Sessions</p>
+          <p className="text-lg leading-tight font-semibold tabular-nums">{history.length}</p>
         </div>
-        <div className="card p-3!">
-          <p className="text-xs font-semibold text-stone-500 uppercase">Last done</p>
-          <p className="text-lg font-bold">{last ? formatShort(last.date) : '–'}</p>
+        <div className="px-4">
+          <p className="text-xs text-muted">Last done</p>
+          <p className="text-lg leading-tight font-semibold">{last ? formatShort(last.date) : '–'}</p>
         </div>
       </section>
 
       {history.length >= 2 && (
         <section className="card">
-          <h2 className="section-title">Heaviest set per session (kg)</h2>
+          <h2 className="section-title">Heaviest set (kg)</h2>
           <ExerciseProgressChart data={history.map((s) => ({ date: s.date, kg: s.topSet.kg, volume: s.volume }))} />
         </section>
       )}
 
       <section className="card">
         <h2 className="section-title">Sessions</h2>
-        <ul className="divide-y divide-stone-200 dark:divide-stone-800" data-testid="exercise-sessions">
+        <ul className="divide-y divide-line" data-testid="exercise-sessions">
           {newestFirst.map((s) => (
             <li key={`${s.entryId}`}>
               <Link to={`/entry/${s.entryId}`} className="block py-3" data-testid="exercise-session">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="font-semibold">{formatLong(s.date)}</span>
-                  <span className="text-xs text-stone-500">{s.activityName}</span>
+                  <span className="text-xs text-muted">{s.activityName}</span>
                 </div>
-                <p className="text-sm text-stone-700 dark:text-stone-300">{s.sets.map((set) => setText(set, s.bodyweightKg)).join(' · ')}</p>
-                <p className="text-xs text-stone-500 tabular-nums">
+                <p className="text-sm text-ink">{s.sets.map((set) => setText(set, s.bodyweightKg)).join(' · ')}</p>
+                <p className="text-xs text-muted tabular-nums">
                   Top set {topSetText(s)} · volume {Math.round(s.volume).toLocaleString('en-US')} kg
                 </p>
               </Link>

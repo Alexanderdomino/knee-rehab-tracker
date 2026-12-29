@@ -18,12 +18,12 @@ export function Login() {
     }
   }
   return (
-    <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-6">
-      <div>
-        <img src="/favicon.svg" alt="" className="mb-4 h-16 w-16" />
-        <h1 className="text-3xl font-bold">Knee Rehab Tracker</h1>
-        <p className="mt-2 text-stone-600 dark:text-stone-400">
-          Log knee pain and training load, and get daily guidance based on your own thresholds.
+    <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-3 px-6">
+      <div className="mb-8 text-center">
+        <img src="/favicon.svg" alt="" className="mx-auto mb-6 h-24 w-24" />
+        <h1 className="text-4xl font-bold">Kilo</h1>
+        <p className="mt-2 text-muted">
+          Your training, set by set. With an eye on your knee.
         </p>
       </div>
       <button className="btn-primary text-lg" onClick={run(signInWithGoogle)} disabled={busy}>

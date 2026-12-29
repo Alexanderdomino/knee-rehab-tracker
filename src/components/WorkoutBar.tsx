@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router'
+import { splitName } from '../lib/program'
 import { useNow } from '../lib/useNow'
 import { formatClock, progress, type Workout } from '../lib/workout'
 import { useWorkout } from '../state/workout'
@@ -20,12 +21,12 @@ function Bar({ workout }: { workout: Workout }) {
     <Link
       to="/workout"
       data-testid="workout-bar"
-      className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 bg-teal-700 text-white dark:bg-teal-800"
+      className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 px-3"
     >
-      <span className="mx-auto flex min-h-14 max-w-xl items-center gap-3 px-4">
+      <span className="mx-auto flex min-h-14 max-w-xl items-center gap-3 rounded-2xl bg-brand px-4 text-white shadow-lg">
         <Icon name="dumbbell" className="shrink-0" />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate font-semibold">{workout.activityName}</span>
+          <span className="block truncate font-semibold">{splitName(workout.activityName).title}</span>
           <span className="block text-xs tabular-nums opacity-90">
             {formatClock(now - workout.startedAt)} · {p.done}/{p.total} sets
           </span>
