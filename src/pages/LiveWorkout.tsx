@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { estimatedOneRepMax, formatLong, isBodyweightExercise } from '../domain'
-import { updateEntry, type EntryInput } from '../data/repo'
-import { logNewSession } from '../data/session'
+import { type EntryInput } from '../data/repo'
+import { logNewSession, updateSession } from '../data/session'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/Layout'
 import { PainScale, Segmented } from '../components/PainScale'
@@ -304,8 +304,7 @@ function Finish({ workout: w, onBack }: { workout: Workout; onBack: () => void }
       notes: w.notes.trim(),
     }
     if (saved) {
-      write(updateEntry(uid, saved.id, input))
-      toast('Session updated')
+      toast(updateSession(uid, saved, input, settings, write))
     } else {
       toast(logNewSession(uid, input, settings, write))
     }
@@ -314,12 +313,12 @@ function Finish({ workout: w, onBack }: { workout: Workout; onBack: () => void }
   }
 
   const ticked = (
-    <button key="ticked" type="button" className={`${saved ? 'btn-secondary' : 'btn-primary'} w-full`} onClick={() => finish('ticked')}>
+    <button type="button" className="btn-primary w-full" onClick={() => finish('ticked')}>
       Save the {p.done} ticked set{p.done === 1 ? '' : 's'}
     </button>
   )
   const all = (
-    <button key="all" type="button" className={`${saved || !p.done ? 'btn-primary' : 'btn-secondary'} w-full`} onClick={() => finish('all')}>
+    <button type="button" className={`${!p.done ? 'btn-primary' : 'btn-secondary'} w-full`} onClick={() => finish('all')}>
       Save all {p.total} sets
     </button>
   )
@@ -376,9 +375,10 @@ function Finish({ workout: w, onBack }: { workout: Workout; onBack: () => void }
         <div className="space-y-2">
           <p className="text-sm text-muted">
             {open} set{open === 1 ? ' isn’t' : 's aren’t'} ticked.
-            {saved && ' Saving only the ticked ones removes the others from the session you already logged.'}
+            {p.done > 0 && ' Save the ticked ones now and you can still continue later today.'}
           </p>
-          {saved ? [all, p.done > 0 && ticked] : [p.done > 0 && ticked, all]}
+          {p.done > 0 && ticked}
+          {all}
         </div>
       )}
     </div>

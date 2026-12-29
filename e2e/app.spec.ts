@@ -514,30 +514,40 @@ test('live workout: tick sets off, leave and come back, save once at the end', a
   await expect(bar).toHaveCount(0)
 })
 
-test('live workout: continue a session already saved today, and discard', async ({ page }) => {
+test('live workout: save part of it, continue with the rest of the plan, and discard', async ({ page }) => {
   await signIn(page)
   const list = page.getByTestId('entry-list')
-  await page.getByRole('button', { name: 'Pull B – rows & glutes', exact: true }).click()
-  await page.getByRole('button', { name: 'Save session' }).click()
+  await page.getByRole('button', { name: 'Start Push A', exact: true }).click()
+  for (const n of [1, 2, 3, 4]) await page.getByRole('button', { name: `Bench press (5/3/1) set ${n} done` }).click()
+  await page.getByRole('button', { name: 'Bulgarian split squat set 1 done' }).click()
+  await page.getByRole('button', { name: 'Finish (5/23)' }).click()
+  await page.getByRole('button', { name: 'Save the 5 ticked sets' }).click()
+  await expect(page.getByText('next 5/3/1: 5/3/1 week')).toBeVisible()
 
-  await list.getByTestId('entry-row').click()
-  await page.getByRole('button', { name: 'Continue workout' }).click()
-  await page.getByLabel('Single-arm lat row set 1 kg').fill('70')
-  await page.getByRole('button', { name: 'Single-arm lat row set 1 done' }).click()
-  await page.getByRole('button', { name: /^Finish/ }).click()
-  await expect(page.getByText('removes the others from the session you already logged')).toBeVisible()
-  await page.getByRole('button', { name: 'Save all 19 sets' }).click()
-  // Updated in place, not logged twice
+  // Continue: the saved sets are ticked and the rest of the plan is back
+  const resume = async () => {
+    await list.getByTestId('entry-row').click()
+    await page.getByRole('button', { name: 'Continue workout' }).click()
+  }
+  await resume()
+  await expect(page.getByTestId('live-exercise')).toHaveCount(7)
+  await expect(page.getByRole('button', { name: 'Finish (5/23)' })).toBeVisible()
+  await page.getByRole('button', { name: 'Bulgarian split squat set 2 done' }).click()
+  await page.getByRole('button', { name: 'Finish (6/23)' }).click()
+  await page.getByRole('button', { name: 'Save the 6 ticked sets' }).click()
+
+  // Updated in place, not logged twice, and 5/3/1 moved on only once
   await expect(list.getByTestId('entry-row')).toHaveCount(1)
-  await expect(list).toContainText('Single-arm lat row 4×10 @ 70 kg')
-  await expect(list).toContainText('Bicep machine')
+  await expect(list).toContainText('3 @ 97.5 kg, Bulgarian split squat 2×10')
+  await nav(page, 'Settings')
+  await expect(page.getByTestId('wendler-week')).toHaveValue('3')
+  await nav(page, 'Today')
 
   // Discarding keeps the saved session
-  await list.getByTestId('entry-row').click()
-  await page.getByRole('button', { name: 'Continue workout' }).click()
-  await page.getByLabel('Single-arm lat row set 1 kg').fill('99')
+  await resume()
+  await page.getByRole('button', { name: 'Bulgarian split squat set 3 done' }).click()
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Discard' }).click()
-  await expect(list).toContainText('4×10 @ 70 kg')
+  await expect(list).toContainText('Bulgarian split squat 2×10')
   await expect(page.getByTestId('workout-bar')).toHaveCount(0)
 })

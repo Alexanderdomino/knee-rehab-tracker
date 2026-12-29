@@ -35,7 +35,7 @@ import {
   type ExerciseDraft,
   type SetDraft,
 } from '../lib/exerciseDraft'
-import { programDay, startingExercises } from '../lib/program'
+import { continuedExercises, programDay, startingExercises } from '../lib/program'
 import { useGoBack } from '../lib/useGoBack'
 import { useData } from '../state/data'
 import { useToast, useWrite } from '../state/toast'
@@ -294,7 +294,7 @@ function EntryFormInner({
       startedAt: Date.now(),
       lastSetAt: null,
       ...(existing ? { entryId: existing.id } : {}),
-      exercises: d.exercises,
+      exercises: existing ? continuedExercises(d.exercises, type, existing, entries, settings) : d.exercises,
       painDuring: d.painDuring,
       painNextMorning: d.painNextMorning,
       swelling: d.swelling,
