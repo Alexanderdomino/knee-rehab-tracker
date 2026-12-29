@@ -62,6 +62,11 @@ export interface ExerciseSet {
 export interface Exercise {
   name: string;
   /**
+   * Programme target shown while logging, e.g. "3 × 8–12 · 1–2 reps in reserve".
+   * Lives on activity templates only; not saved with sessions.
+   */
+  target?: string;
+  /**
    * Each set individually. When present it is the source of truth; the summary
    * fields below mirror the first set (kept so older data and exports still work).
    * Entries logged before per-set tracking only have the summary fields, which

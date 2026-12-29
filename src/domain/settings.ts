@@ -1,4 +1,14 @@
-import { BODYWEIGHT_EXERCISES_BY_VERSION, MY_BODYWEIGHT_EXERCISES, MY_WENDLER, PULL_BACK, PUSH_531, PUSH_BBB } from './myProgram';
+import {
+  BODYWEIGHT_EXERCISES_BY_VERSION,
+  MY_BODYWEIGHT_EXERCISES,
+  MY_WENDLER,
+  OLD_PROGRAM_NAMES,
+  PROGRAM_DAYS,
+  PULL_B,
+  PULL_BACK,
+  PUSH_531,
+  PUSH_BBB,
+} from './myProgram';
 import type { ActivityType, Settings, Zone } from './types';
 import { validateWendler } from './wendler';
 
@@ -36,9 +46,7 @@ export const LEGS: ActivityType = { id: 'legs', name: 'Legs day', kind: 'strengt
 
 export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
   { id: 'rehab', name: 'Knee rehab / strength', kind: 'strength', kneeFactor: 1 },
-  PUSH_531,
-  PUSH_BBB,
-  PULL_BACK,
+  ...PROGRAM_DAYS,
   LEGS,
   { id: 'cycling', name: 'Cycling', kind: 'cardio', kneeFactor: 1 },
   ROWING,
@@ -53,9 +61,10 @@ export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
  * Current version of the default activity-type list.
  * 2 = knee factors + Kitesurfing, 3 = Rowing machine, 4 = Push / Pull / Legs days
  * and knee factors on strength activities, 5 = the two push days of the 5/3/1
- * program (see myProgram.ts), 6 = the back (pull) day.
+ * program (see myProgram.ts), 6 = the back (pull) day, 7 = the four-day
+ * push / pull programme (Push A, Pull A, Push B, Pull B).
  */
-export const TYPES_VERSION = 6;
+export const TYPES_VERSION = 7;
 
 const matches = (re: RegExp) => (t: Pick<ActivityType, 'id' | 'name'>) => re.test(t.id) || re.test(t.name);
 const isKite = matches(/kite/i);
@@ -142,7 +151,32 @@ export function migrateActivityTypes(types: ActivityType[], fromVersion: number)
       out[i] = { ...out[i], template: PULL_BACK.template };
     }
   }
+  if (fromVersion < 7) installProgram(out);
   return out;
+}
+
+/**
+ * Install the push / pull programme into a saved list (in place): the programme
+ * days get the new templates (a day renamed by the user keeps its name), Pull B
+ * is added, and the four days are put in training order where the first of them
+ * sits, so they read Push A, Pull A, Push B, Pull B on the Today screen.
+ */
+function installProgram(out: ActivityType[]) {
+  for (const day of PROGRAM_DAYS) {
+    const i = out.findIndex((t) => t.id === day.id);
+    if (i < 0) continue;
+    out[i] = { ...out[i], template: day.template, name: OLD_PROGRAM_NAMES.includes(out[i].name) ? day.name : out[i].name };
+  }
+  if (!out.some((t) => t.id === PULL_B.id)) {
+    const after = out.findIndex((t) => t.id === PUSH_BBB.id);
+    out.splice(after + 1, 0, { ...PULL_B });
+  }
+  const order = PROGRAM_DAYS.map((d) => d.id);
+  const first = out.findIndex((t) => order.includes(t.id));
+  const days = out.filter((t) => order.includes(t.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const rest = out.filter((t) => !order.includes(t.id));
+  rest.splice(first, 0, ...days);
+  out.splice(0, out.length, ...rest);
 }
 
 export const DEFAULT_SETTINGS: Settings = {

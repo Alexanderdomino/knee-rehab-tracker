@@ -27,7 +27,9 @@ describe('default activity types', () => {
     const factors = Object.fromEntries(DEFAULT_ACTIVITY_TYPES.filter((t) => t.kind === 'cardio').map((t) => [t.id, t.kneeFactor]));
     expect(factors).toEqual({ cycling: 1, rowing: 1.2, running: 1.5, walking: 0.5, kitesurfing: 2, sport: 1.5, other: 1 });
     const strength = Object.fromEntries(DEFAULT_ACTIVITY_TYPES.filter((t) => t.kind === 'strength').map((t) => [t.name, t.kneeFactor]));
-    expect(strength).toEqual({ 'Knee rehab / strength': 1, 'Push 1 – 5/3/1 bench': 0, 'Push 2 – BBB bench': 0, 'Pull – back': 0, 'Legs day': 1 });
+    expect(strength).toEqual({
+      'Knee rehab / strength': 1, 'Push A – 5/3/1 bench': 0, 'Pull A – pull-ups': 0, 'Push B – BBB bench': 0, 'Pull B – rows': 0, 'Legs day': 1,
+    });
   });
 
   it('default factor by id, then by name, else 1', () => {
@@ -55,7 +57,7 @@ describe('withDefaults migration of stored settings', () => {
     const s = withDefaults({ activityTypes: OLD_TYPES });
     expect(s.typesVersion).toBe(TYPES_VERSION);
     expect(s.activityTypes.map((t) => t.id)).toEqual([
-      'rehab', 'push', 'push-bbb', 'pull', 'legs', 'cycling', 'rowing', 'running', 'walking', 'kitesurfing', 'sport', 'other',
+      'rehab', 'push', 'pull', 'push-bbb', 'pull-b', 'legs', 'cycling', 'rowing', 'running', 'walking', 'kitesurfing', 'sport', 'other',
     ]);
     expect(s.activityTypes.find((t) => t.id === 'walking')!.kneeFactor).toBe(0.5);
     expect(s.activityTypes.find((t) => t.id === 'rehab')!.kneeFactor).toBe(1);
@@ -72,9 +74,10 @@ describe('withDefaults migration of stored settings', () => {
       ['cycling', 'Cycling', 0.8],
       ['rowing', 'Rowing machine', 1.2],
       ['kitesurfing-x1y2z', 'Kite surfing', 2],
-      ['push', 'Push 1 – 5/3/1 bench', 0],
-      ['push-bbb', 'Push 2 – BBB bench', 0],
-      ['pull', 'Pull – back', 0],
+      ['push', 'Push A – 5/3/1 bench', 0],
+      ['pull', 'Pull A – pull-ups', 0],
+      ['push-bbb', 'Push B – BBB bench', 0],
+      ['pull-b', 'Pull B – rows', 0],
       ['legs', 'Legs day', 1],
     ]);
   });
@@ -86,7 +89,7 @@ describe('withDefaults migration of stored settings', () => {
       { id: 'walking', name: 'Walking', kind: 'cardio' as const, kneeFactor: 0.5 },
     ];
     const s = withDefaults({ activityTypes: v2, typesVersion: 2 });
-    expect(s.activityTypes.map((t) => t.id)).toEqual(['rehab', 'push', 'push-bbb', 'pull', 'legs', 'cycling', 'rowing', 'walking']);
+    expect(s.activityTypes.map((t) => t.id)).toEqual(['rehab', 'push', 'pull', 'push-bbb', 'pull-b', 'legs', 'cycling', 'rowing', 'walking']);
     expect(s.activityTypes[0].kneeFactor).toBe(1);
   });
 
@@ -106,28 +109,32 @@ describe('withDefaults migration of stored settings', () => {
     expect(s.activityTypes.map((t) => [t.id, t.kneeFactor])).toEqual([
       ['rehab', 1],
       ['push', 0],
-      ['push-bbb', 0],
       ['pull', 0],
+      ['push-bbb', 0],
+      ['pull-b', 0],
       ['leg-day-x', 0.8],
       ['cycling', 1],
     ]);
   });
 
-  it('a list saved at version 4 gets the 5/3/1 push days and the back day once; version 6 is left alone', () => {
+  it('a list saved at version 4 gets the programme days once; version 7 is left alone', () => {
     const v4 = [
       { id: 'rehab', name: 'Knee rehab / strength', kind: 'strength' as const, kneeFactor: 1 },
       { id: 'push', name: 'Push day', kind: 'strength' as const, kneeFactor: 0 },
     ];
     const s = withDefaults({ activityTypes: v4, typesVersion: 4 });
-    expect(s.activityTypes.map((t) => t.name)).toEqual(['Knee rehab / strength', 'Push 1 – 5/3/1 bench', 'Push 2 – BBB bench', 'Pull – back']);
-    expect(s.activityTypes[1].template?.map((x) => x.name)).toEqual([
-      'Bench press (5/3/1)', 'Seated DB shoulder press', 'Partial rep dips', 'Lat raise', 'Straight bar pushdown',
+    expect(s.activityTypes.map((t) => t.name)).toEqual([
+      'Knee rehab / strength', 'Push A – 5/3/1 bench', 'Pull A – pull-ups', 'Push B – BBB bench', 'Pull B – rows',
     ]);
-    expect(s.activityTypes[2].template?.[1]).toMatchObject({ name: 'Low incline DB press', setDetails: [{ reps: 8, loadKg: 24 }, { reps: 6, loadKg: 24 }] });
+    const byId = (id: string) => s.activityTypes.find((t) => t.id === id)!;
+    expect(byId('push').template?.map((x) => x.name)).toEqual([
+      'Bench press (5/3/1)', 'Seated DB shoulder press', 'Partial rep dips', 'Lat raise', 'Overhead triceps extension',
+    ]);
+    expect(byId('push-bbb').template?.[1]).toMatchObject({ name: 'Low incline DB press', target: '3 × 8–12 · 1–2 reps in reserve' });
     expect(s.wendler).toMatchObject({ lift: 'Bench press', oneRepMax: 135, week: 2, mainActivityId: 'push', bbbActivityId: 'push-bbb' });
     expect(s.bodyweightExercises).toContain('Partial rep dips');
-    const v6 = [v4[0]];
-    expect(withDefaults({ activityTypes: v6, typesVersion: 6 }).activityTypes).toEqual(v6);
+    const v7 = [v4[0]];
+    expect(withDefaults({ activityTypes: v7, typesVersion: 7 }).activityTypes).toEqual(v7);
   });
 
   it('a list saved at version 5 gets the back day (template) and Pull-ups as a bodyweight exercise', () => {
@@ -137,12 +144,13 @@ describe('withDefaults migration of stored settings', () => {
       { id: 'pull', name: 'Pull day', kind: 'strength' as const, kneeFactor: 0 },
     ];
     const s = withDefaults({ activityTypes: v5, typesVersion: 5, bodyweightExercises: ['Partial rep dips'] });
-    expect(s.activityTypes.map((t) => t.name)).toEqual(['Push 1 – 5/3/1 bench', 'Push 2 – BBB bench', 'Pull – back']);
-    expect(s.activityTypes[2].template?.map((x) => x.name)).toEqual([
-      'Pull-ups', 'Wide grip row', 'Single-arm lat row', 'Incline bicep curl', 'Bicep machine (seat 5)', 'Hanging knee raise',
+    expect(s.activityTypes.map((t) => t.name)).toEqual(['Push A – 5/3/1 bench', 'Pull A – pull-ups', 'Push B – BBB bench', 'Pull B – rows']);
+    expect(s.activityTypes[1].template?.map((x) => x.name)).toEqual([
+      'Pull-ups', 'Wide grip row', 'Reverse fly', 'Incline bicep curl', 'Hanging knee raise',
     ]);
-    expect(s.activityTypes[2].template?.[0].setDetails).toEqual([
+    expect(s.activityTypes[1].template?.[0].setDetails).toEqual([
       { reps: 12, loadKg: 0, holdSec: null },
+      { reps: 6, loadKg: 20, holdSec: null },
       { reps: 6, loadKg: 20, holdSec: null },
       { reps: 6, loadKg: 20, holdSec: null },
     ]);
@@ -153,7 +161,7 @@ describe('withDefaults migration of stored settings', () => {
   it('a renamed pull day keeps its name and gets the template; a missing one is added after the push days', () => {
     const renamed = withDefaults({ activityTypes: [{ id: 'pull', name: 'Back', kind: 'strength' as const, kneeFactor: 0.3 }], typesVersion: 5 });
     expect(renamed.activityTypes[0]).toMatchObject({ name: 'Back', kneeFactor: 0.3 });
-    expect(renamed.activityTypes[0].template).toHaveLength(6);
+    expect(renamed.activityTypes[0].template).toHaveLength(5);
     const missing = withDefaults({
       activityTypes: [
         { id: 'push', name: 'Push 1 – 5/3/1 bench', kind: 'strength' as const, kneeFactor: 0 },
@@ -162,7 +170,7 @@ describe('withDefaults migration of stored settings', () => {
       ],
       typesVersion: 5,
     });
-    expect(missing.activityTypes.map((t) => t.id)).toEqual(['push', 'push-bbb', 'pull', 'legs']);
+    expect(missing.activityTypes.map((t) => t.id)).toEqual(['push', 'pull', 'push-bbb', 'pull-b', 'legs']);
   });
 
   it('keeps a renamed push day (adds the template) and an existing 5/3/1 program', () => {
@@ -173,6 +181,30 @@ describe('withDefaults migration of stored settings', () => {
     expect(s.activityTypes[0].template).toHaveLength(5);
     expect(s.wendler).toMatchObject({ oneRepMax: 140, week: 3 });
     expect(s.bodyweightExercises).toEqual(['partial rep dips', 'Pull-ups']);
+  });
+
+  it('installs the push / pull programme into the current saved list (v6): order, names, Pull B', () => {
+    const v6 = [
+      { id: 'rehab', name: 'Knee rehab / strength', kind: 'strength' as const, kneeFactor: 1 },
+      { id: 'push', name: 'Push 1 – 5/3/1 bench', kind: 'strength' as const, kneeFactor: 0 },
+      { id: 'push-bbb', name: 'Push 2 – BBB bench', kind: 'strength' as const, kneeFactor: 0 },
+      { id: 'pull', name: 'Back & biceps', kind: 'strength' as const, kneeFactor: 0 },
+      { id: 'legs', name: 'Legs day', kind: 'strength' as const, kneeFactor: 1 },
+      { id: 'cycling', name: 'Cycling', kind: 'cardio' as const, kneeFactor: 1 },
+    ];
+    const s = withDefaults({ activityTypes: v6, typesVersion: 6, wendler: { ...DEFAULT_SETTINGS.wendler!, week: 3 } });
+    expect(s.activityTypes.map((t) => [t.id, t.name])).toEqual([
+      ['rehab', 'Knee rehab / strength'],
+      ['push', 'Push A – 5/3/1 bench'],
+      ['pull', 'Back & biceps'], // renamed by the user: name kept, template replaced
+      ['push-bbb', 'Push B – BBB bench'],
+      ['pull-b', 'Pull B – rows'],
+      ['legs', 'Legs day'],
+      ['cycling', 'Cycling'],
+    ]);
+    expect(s.activityTypes[2].template?.[0].name).toBe('Pull-ups');
+    expect(s.wendler).toMatchObject({ week: 3, mainActivityId: 'push', bbbActivityId: 'push-bbb' });
+    expect(s.activityTypes.filter((t) => t.template).every((t) => t.kneeFactor === 0)).toBe(true);
   });
 
   it('a 5/3/1 program switched off (null) at version 5 stays off', () => {
