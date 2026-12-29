@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router'
+import { useWorkout } from '../state/workout'
 import { Icon, type IconName } from './Icon'
+import { WorkoutBar } from './WorkoutBar'
 
 const tabs: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Today', icon: 'today' },
@@ -10,11 +12,13 @@ const tabs: { to: string; label: string; icon: IconName }[] = [
 ]
 
 export function Layout() {
+  const { workout } = useWorkout()
   return (
-    <div className="mx-auto min-h-dvh max-w-xl pb-[calc(5rem+env(safe-area-inset-bottom))]">
+    <div className={`mx-auto min-h-dvh max-w-xl ${workout ? 'pb-[calc(9rem+env(safe-area-inset-bottom))]' : 'pb-[calc(5rem+env(safe-area-inset-bottom))]'}`}>
       <main className="px-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <Outlet />
       </main>
+      <WorkoutBar />
       <nav
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-stone-800 dark:bg-stone-900/95"

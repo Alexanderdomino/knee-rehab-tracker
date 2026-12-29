@@ -1,11 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
-  advanceWendler,
   applyWendler,
   bbbSets,
   estimatedOneRepMax,
-  exerciseSets,
   formatLoad,
   formatLong,
   isBodyweightExercise,
@@ -27,33 +25,26 @@ import {
   type Swelling,
   type WendlerProgram,
 } from '../domain'
-import { addEntry, deleteEntry, saveSettings, updateEntry, type EntryInput } from '../data/repo'
+import { deleteEntry, saveSettings, updateEntry, type EntryInput } from '../data/repo'
+import { logNewSession } from '../data/session'
 import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/Layout'
 import { PainScale, Segmented } from '../components/PainScale'
 import { latestEntry } from '../lib/entries'
+import {
+  blankExercise,
+  blankSet,
+  draftsToExercises,
+  num,
+  str,
+  toExerciseDraft,
+  type ExerciseDraft,
+  type SetDraft,
+} from '../lib/exerciseDraft'
 import { useGoBack } from '../lib/useGoBack'
 import { useData } from '../state/data'
 import { useToast, useWrite } from '../state/toast'
-
-interface SetDraft {
-  reps: string
-  loadKg: string
-  holdSec: string
-  /** As many reps as possible (5/3/1 top set). */
-  amrap?: boolean
-}
-
-interface ExerciseDraft {
-  /** Stable React key so inputs keep focus/state when exercises are reordered. */
-  key: string
-  name: string
-  /** Isometric hold: each set records seconds instead of reps. */
-  hold: boolean
-  sets: SetDraft[]
-  /** Programme target from the activity's template, e.g. "3 × 8–12 · 1–2 reps in reserve". */
-  target?: string
-}
+import { useWorkout } from '../state/workout'
 
 interface Draft {
   date: string
@@ -68,30 +59,6 @@ interface Draft {
 }
 
 const DURATIONS = [15, 20, 30, 45, 60, 90]
-const num = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(',', '.')))
-const str = (n: number | null | undefined) => (n === null || n === undefined || Number.isNaN(n) ? '' : String(n))
-let keySeq = 0
-const nextKey = () => `x${++keySeq}`
-const blankSet = (): SetDraft => ({ reps: '10', loadKg: '', holdSec: '30' })
-const toExerciseDraft = (x: Exercise): ExerciseDraft => {
-  const sets = exerciseSets(x)
-  return {
-    key: nextKey(),
-    name: x.name,
-    ...(x.target ? { target: x.target } : {}),
-    hold: sets.some((set) => !!set.holdSec),
-    sets: sets.length
-      ? sets.map((set) => ({
-          reps: set.holdSec ? '10' : str(set.reps),
-          loadKg: str(set.loadKg),
-          holdSec: set.holdSec ? str(set.holdSec) : '30',
-          ...(set.amrap ? { amrap: true } : {}),
-        }))
-      : [blankSet()],
-  }
-}
-const blankExercise = (): ExerciseDraft => ({ key: nextKey(), name: '', hold: false, sets: [blankSet(), blankSet(), blankSet()] })
-
 /** Move item `from` to index `to` (returns a new array). */
 function moveItem<T>(list: T[], from: number, to: number): T[] {
   const out = [...list]
@@ -222,6 +189,8 @@ function EntryFormInner({
   params: URLSearchParams
 }) {
   const goBack = useGoBack()
+  const navigate = useNavigate()
+  const { workout, start } = useWorkout()
   const toast = useToast()
   const write = useWrite()
   const types = settings.activityTypes
@@ -271,18 +240,7 @@ function EntryFormInner({
   const bodyweightExercises = localBw ?? settings.bodyweightExercises
   const loadCtx = { ...settings, bodyweightExercises }
 
-  const exercises: Exercise[] = d.exercises
-    .filter((x) => x.name.trim() || x.sets.some((set) => set.loadKg.trim()))
-    .map((x) => {
-      const setDetails = x.sets.map((set) => ({
-        reps: x.hold ? 0 : num(set.reps) || 0,
-        loadKg: num(set.loadKg) || 0,
-        holdSec: x.hold ? num(set.holdSec) || 0 : null,
-        ...(set.amrap && !x.hold ? { amrap: true } : {}),
-      }))
-      const first = setDetails[0] ?? { reps: 0, loadKg: 0, holdSec: null }
-      return { name: x.name.trim() || 'Exercise', setDetails, sets: setDetails.length, reps: first.reps, loadKg: first.loadKg, holdSec: first.holdSec }
-    })
+  const exercises = draftsToExercises(d.exercises)
   const duration = num(d.durationMin)
   // Load preview: tonnage for strength, minutes for cardio.
   const kneeFactor = type ? kneeFactorOf(type) : 1
@@ -339,21 +297,30 @@ function EntryFormInner({
       write(updateEntry(uid, existing.id, input))
       toast('Session updated')
     } else {
-      write(addEntry(uid, input).done)
-      const program = settings.wendler
-      if (program && day === 'main' && exercises.some((x) => isWendlerLift(x, program))) {
-        // Finished this 5/3/1 week: move the program on (next week, or a new cycle).
-        const next = advanceWendler(program)
-        write(saveSettings(uid, { ...settings, bodyweightExercises, wendler: next }))
-        toast(
-          `${type.name} logged · next 5/3/1: ${WEEK_LABEL[next.week]}` +
-            (next.week === 1 ? ` of a new cycle (1RM ${next.oneRepMax} kg)` : ''),
-        )
-      } else {
-        toast(`${type.name} logged · ${loadLabel}`)
-      }
+      const message = logNewSession(uid, input, loadCtx, write)
+      toast(strength ? message : `${type.name} logged · ${loadLabel}`)
     }
     goBack(d.date === today ? '/' : `/day/${d.date}`)
+  }
+
+  // Today's strength sessions can be done live: tick sets off as you go and save once at the end.
+  const canGoLive = strength && d.date === today
+  const goLive = () => {
+    if (workout && !window.confirm(`Replace the ${workout.activityName} workout in progress? Its ticked sets will be lost.`)) return
+    start({
+      activityTypeId: type.id,
+      activityName: type.name,
+      date: d.date,
+      startedAt: Date.now(),
+      lastSetAt: null,
+      ...(existing ? { entryId: existing.id } : {}),
+      exercises: d.exercises,
+      painDuring: d.painDuring,
+      painNextMorning: d.painNextMorning,
+      swelling: d.swelling,
+      notes: d.notes,
+    })
+    navigate('/workout', { replace: true })
   }
 
   const remove = () => {
@@ -696,9 +663,20 @@ function EntryFormInner({
               </span>
             )}
           </div>
-          <button type="submit" className="btn-primary flex-1 text-lg">
-            {existing ? 'Save changes' : 'Save session'}
-          </button>
+          {canGoLive ? (
+            <>
+              <button type="submit" className={`${existing ? 'btn-primary' : 'btn-secondary'} flex-1 px-2! leading-tight`}>
+                {existing ? 'Save changes' : 'Save session'}
+              </button>
+              <button type="button" className={`${existing ? 'btn-secondary' : 'btn-primary'} flex-1 px-2! leading-tight`} onClick={goLive}>
+                {existing ? 'Continue workout' : 'Start workout'}
+              </button>
+            </>
+          ) : (
+            <button type="submit" className="btn-primary flex-1 text-lg">
+              {existing ? 'Save changes' : 'Save session'}
+            </button>
+          )}
         </div>
       </div>
     </form>
