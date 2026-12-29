@@ -2,6 +2,23 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Design tokens. Components use these names only (bg-surface, text-muted, …);
+ * light and dark values live here, so components need no dark: variants for them.
+ */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-fill: var(--fill);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  /* Accent as text/icon colour; brand as a fill behind white text */
+  --color-accent: var(--accent);
+  --color-brand: #0a6ee0;
+}
+
 @theme {
   /* Status palette (reserved for pain zones / guidance status) */
   --color-zone-green: #0ca30c;
@@ -9,70 +26,109 @@
   --color-zone-red: #d03b3b;
   /* Load series (categorical slot 1) */
   --color-load: #2a78d6;
-  --color-brand: #0f766e;
 }
 
 :root {
   color-scheme: light;
+  --canvas: #f2f2f7;
+  --surface: #ffffff;
+  --fill: #eeeef2;
+  --line: rgb(60 60 67 / 0.15);
+  --ink: #1c1c1e;
+  --muted: #68686e;
+  --faint: #a1a1a6;
+  --accent: #0062c4;
   -webkit-tap-highlight-color: transparent;
 }
 :root.dark {
   color-scheme: dark;
+  --canvas: #000000;
+  --surface: #1c1c1e;
+  --fill: #2c2c2e;
+  --line: rgb(120 120 128 / 0.32);
+  --ink: #f5f5f7;
+  --muted: #a1a1a6;
+  --faint: #6e6e73;
+  --accent: #4da3ff;
 }
 
 html,
 body {
-  @apply bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100;
+  @apply bg-canvas text-ink;
   overscroll-behavior-y: none;
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2 {
+  letter-spacing: -0.02em;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }
 
 /* Recharts: keep text in ink tokens, never series colors */
 .recharts-text {
-  fill: var(--color-stone-500);
+  fill: var(--muted);
   font-size: 11px;
 }
 .recharts-cartesian-grid line {
-  stroke: var(--color-stone-200);
-}
-.dark .recharts-cartesian-grid line {
-  stroke: var(--color-stone-800);
+  stroke: var(--line);
 }
 .recharts-tooltip-wrapper {
   outline: none;
 }
 
 @utility card {
-  @apply rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800;
+  @apply rounded-[1.25rem] bg-surface p-4;
 }
 
 @utility btn {
-  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition active:scale-[0.98] disabled:opacity-50;
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 font-semibold transition active:scale-[0.98] active:opacity-80 disabled:opacity-40;
 }
 
 @utility btn-primary {
-  @apply btn bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500;
+  @apply btn bg-brand text-white;
 }
 
 @utility btn-secondary {
-  @apply btn bg-stone-100 text-stone-900 ring-1 ring-stone-300 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-100 dark:ring-stone-700 dark:hover:bg-stone-700;
+  @apply btn bg-fill text-accent;
 }
 
 @utility btn-danger {
-  @apply btn bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-950 dark:text-red-300 dark:ring-red-900;
+  @apply btn bg-surface text-red-700 dark:text-red-400;
 }
 
 @utility input {
-  @apply min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-base text-stone-900 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/30 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100;
+  @apply min-h-12 w-full rounded-xl border border-transparent bg-fill px-3 text-base text-ink placeholder:text-faint focus:border-brand focus:ring-2 focus:ring-brand/25 focus:outline-none;
 }
 
 @utility label {
-  @apply mb-1.5 block text-sm font-medium text-stone-600 dark:text-stone-400;
+  @apply mb-1.5 block text-sm text-muted;
 }
 
+/* Heading inside a card */
 @utility section-title {
-  @apply mb-2 text-sm font-semibold tracking-wide text-stone-500 uppercase dark:text-stone-400;
+  @apply mb-3 text-lg font-semibold;
+}
+
+/* Heading above a card or list */
+@utility group-title {
+  @apply mb-2 px-1 text-xl font-bold;
+}
+
+/* Fixed bar above the tabs (form actions, live workout) */
+@utility action-bar {
+  @apply fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t border-line bg-surface/80 px-4 py-3 backdrop-blur-xl;
 }

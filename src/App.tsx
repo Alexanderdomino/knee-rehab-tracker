@@ -29,7 +29,7 @@ function ErrorBanner() {
 
 function Gate() {
   const { user, loading } = useAuth()
-  if (loading) return <p className="py-20 text-center text-stone-500">Loading…</p>
+  if (loading) return <p className="py-20 text-center text-muted">Loading…</p>
   if (!user) return <Login />
   return (
     <DataProvider key={user.uid}>
@@ -46,7 +46,7 @@ function Gate() {
             <Route
               path="stats"
               element={
-                <Suspense fallback={<p className="py-10 text-center text-stone-500">Loading charts…</p>}>
+                <Suspense fallback={<p className="py-10 text-center text-muted">Loading charts…</p>}>
                   <Stats />
                 </Suspense>
               }
@@ -54,7 +54,7 @@ function Gate() {
             <Route
               path="exercises"
               element={
-                <Suspense fallback={<p className="py-10 text-center text-stone-500">Loading…</p>}>
+                <Suspense fallback={<p className="py-10 text-center text-muted">Loading…</p>}>
                   <Exercises />
                 </Suspense>
               }

@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { PageHeader } from '../components/Layout'
 import { PainScale, Segmented } from '../components/PainScale'
 import { blankExercise, blankSet, draftsToExercises, num, type ExerciseDraft } from '../lib/exerciseDraft'
+import { splitName } from '../lib/program'
 import { useNow } from '../lib/useNow'
 import {
   canTick,
@@ -29,7 +30,7 @@ import { useWorkout } from '../state/workout'
 export function LiveWorkout() {
   const { loading } = useData()
   const { workout } = useWorkout()
-  if (loading) return <p className="py-10 text-center text-stone-500">Loading…</p>
+  if (loading) return <p className="py-10 text-center text-muted">Loading…</p>
   if (!workout) return <Navigate to="/" replace />
   return <Live key={workout.startedAt} workout={workout} />
 }
@@ -57,7 +58,7 @@ function Live({ workout: w }: { workout: Workout }) {
   return (
     <div className="space-y-3 pb-20">
       <PageHeader
-        title={w.activityName}
+        title={splitName(w.activityName).title}
         back={() => navigate('/')}
         action={
           <button
@@ -89,7 +90,7 @@ function Live({ workout: w }: { workout: Workout }) {
 
       <button
         type="button"
-        className="btn-secondary w-full"
+        className="btn w-full bg-surface text-accent"
         onClick={() => {
           const x = blankExercise()
           update((cur) => ({ ...cur, exercises: [...cur.exercises, x] }))
@@ -99,7 +100,7 @@ function Live({ workout: w }: { workout: Workout }) {
         <Icon name="plus" /> Add exercise
       </button>
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t border-stone-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-stone-800 dark:bg-stone-900/95">
+      <div className="action-bar">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           <Clocks workout={w} />
           <button type="button" className="btn-primary flex-1 text-lg" onClick={() => setFinishing(true)}>
@@ -116,11 +117,11 @@ function Clocks({ workout: w }: { workout: Workout }) {
   const now = useNow()
   return (
     <div className="min-w-24 leading-tight tabular-nums">
-      <span className="block text-xs text-stone-500">{w.lastSetAt ? 'Rest' : 'Time'}</span>
-      <span className="text-xl font-bold" data-testid="rest-timer">
+      <span className="block text-xs text-muted">{w.lastSetAt ? 'Rest' : 'Time'}</span>
+      <span className="text-2xl font-semibold" data-testid="rest-timer">
         {formatClock(now - (w.lastSetAt ?? w.startedAt))}
       </span>
-      {w.lastSetAt && <span className="block text-xs text-stone-500">{formatClock(now - w.startedAt)} total</span>}
+      {w.lastSetAt && <span className="block text-xs text-muted">{formatClock(now - w.startedAt)} total</span>}
     </div>
   )
 }
@@ -154,17 +155,17 @@ function ExerciseCard({
   const unit = x.hold ? 'seconds' : 'reps'
 
   return (
-    <section className={`card p-3! ${done && !open ? 'opacity-60' : ''}`} data-testid="live-exercise">
+    <section className={`card ${done && !open ? 'opacity-60' : ''}`} data-testid="live-exercise">
       <button type="button" className="flex min-h-11 w-full items-center gap-3 text-left" aria-expanded={open} onClick={onToggle}>
         <span
           className={`flex h-9 min-w-9 items-center justify-center rounded-full px-1 text-sm font-bold tabular-nums ${
-            done ? 'bg-teal-700 text-white dark:bg-teal-600' : 'bg-stone-200 text-stone-700 dark:bg-stone-700 dark:text-stone-200'
+            done ? 'bg-brand text-white' : 'bg-fill text-ink'
           }`}
         >
           {done ? <Icon name="check" width={18} height={18} /> : `${doneSets(x)}/${x.sets.length}`}
         </span>
-        <span className="flex-1 font-semibold">{name}</span>
-        <Icon name="chevron" className={`text-stone-400 transition ${open ? 'rotate-90' : ''}`} />
+        <span className={`flex-1 font-semibold ${open ? 'text-lg' : ''}`}>{name}</span>
+        <Icon name="chevron" className={`text-faint transition ${open ? 'rotate-90' : ''}`} />
       </button>
 
       {open && (
@@ -178,9 +179,9 @@ function ExerciseCard({
               onChange={(e) => update((w) => patchExercise(w, x.key, { name: e.target.value }))}
             />
           )}
-          {x.target && <p className="px-1 text-xs font-medium text-teal-800 dark:text-teal-300">Target: {x.target}</p>}
+          {x.target && <p className="px-1 text-sm text-muted">Target: {x.target}</p>}
 
-          <div className="grid grid-cols-[2rem_1fr_1fr_3.5rem] gap-2 px-1 text-xs text-stone-500">
+          <div className="grid grid-cols-[2rem_1fr_1fr_3.5rem] gap-2 px-1 text-xs text-muted">
             <span>Set</span>
             <span>{unit}</span>
             <span>{isBw ? '+ kg' : 'kg'}</span>
@@ -188,7 +189,7 @@ function ExerciseCard({
           </div>
           {x.sets.map((s, j) => (
             <div key={j} className="grid grid-cols-[2rem_1fr_1fr_3.5rem] items-center gap-2" data-testid="live-set">
-              <span className="text-center text-sm font-semibold text-stone-500">
+              <span className="text-center text-sm font-semibold text-muted">
                 {j + 1}
                 {s.amrap && '+'}
               </span>
@@ -217,10 +218,10 @@ function ExerciseCard({
                 aria-pressed={!!s.done}
                 aria-label={`${name} set ${j + 1} done`}
                 disabled={!s.done && !canTick(x, s)}
-                className={`flex h-12 items-center justify-center rounded-xl ring-1 transition active:scale-95 disabled:opacity-40 ${
+                className={`flex h-12 items-center justify-center rounded-xl transition active:scale-95 disabled:opacity-40 ${
                   s.done
-                    ? 'bg-teal-700 text-white ring-teal-700 dark:bg-teal-600'
-                    : 'bg-stone-100 text-stone-400 ring-stone-300 dark:bg-stone-800 dark:ring-stone-700'
+                    ? 'bg-brand text-white'
+                    : 'bg-fill text-faint'
                 }`}
                 onClick={() => {
                   // iOS keeps the field focused when a button is tapped, so take over its weight here too.
@@ -234,12 +235,12 @@ function ExerciseCard({
           ))}
 
           {amrap && (
-            <p className="px-1 text-xs text-stone-500">
+            <p className="px-1 text-xs text-muted">
               Estimated 1RM from {amrap.loadKg} kg × {amrap.reps}: {Math.round(estimatedOneRepMax(num(amrap.loadKg), num(amrap.reps)) * 10) / 10} kg
             </p>
           )}
 
-          <div className="flex flex-wrap gap-x-5 text-sm font-semibold text-teal-700 dark:text-teal-400">
+          <div className="flex flex-wrap gap-x-5 text-sm font-semibold text-accent">
             <button
               type="button"
               className="min-h-11"
@@ -249,7 +250,7 @@ function ExerciseCard({
                 )
               }
             >
-              + Add set
+              Add set
             </button>
             {x.sets.length > 1 && (
               <button type="button" className="min-h-11" onClick={() => update((w) => patchExercise(w, x.key, { sets: x.sets.slice(0, -1) }))}>
@@ -263,7 +264,7 @@ function ExerciseCard({
             )}
             <button
               type="button"
-              className="ml-auto min-h-11 text-stone-500"
+              className="ml-auto min-h-11 text-muted"
               onClick={() => {
                 if (doneSets(x) && !window.confirm(`Remove ${name} and its ticked sets?`)) return
                 update((w) => ({ ...w, exercises: w.exercises.filter((y) => y.key !== x.key) }))
@@ -326,12 +327,12 @@ function Finish({ workout: w, onBack }: { workout: Workout; onBack: () => void }
   return (
     <div className="space-y-4">
       <PageHeader title="Finish workout" back={onBack} />
-      <p className="text-sm text-stone-600 dark:text-stone-400">
+      <p className="text-sm text-muted">
         {w.activityName} · {formatLong(w.date)}
       </p>
       <section className="card space-y-4">
         <div>
-          <span className="label">Knee pain during (optional, tap again to clear)</span>
+          <span className="label">Knee pain during</span>
           <PainScale
             value={w.painDuring}
             onChange={(v) => update((cur) => ({ ...cur, painDuring: v }))}
@@ -366,14 +367,14 @@ function Finish({ workout: w, onBack }: { workout: Workout; onBack: () => void }
       </section>
 
       {p.total === 0 ? (
-        <p className="text-sm text-stone-500">There are no sets to save. Go back and add an exercise, or discard the workout.</p>
+        <p className="text-sm text-muted">There are no sets to save. Go back and add an exercise, or discard the workout.</p>
       ) : open === 0 ? (
         <button type="button" className="btn-primary w-full text-lg" onClick={() => finish('all')}>
           Save workout
         </button>
       ) : (
         <div className="space-y-2">
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-muted">
             {open} set{open === 1 ? ' isn’t' : 's aren’t'} ticked.
             {saved && ' Saving only the ticked ones removes the others from the session you already logged.'}
           </p>

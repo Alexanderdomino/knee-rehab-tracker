@@ -40,6 +40,11 @@ async function signIn(page: Page) {
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click()
 
+/** Fold out a settings group. */
+const openGroup = (page: Page, title: string) => page.getByRole('heading', { name: title, exact: true }).click()
+/** Fold out an exercise's options (order, reps/hold, body weight, remove). */
+const openOptions = (page: Page, n: number) => page.getByRole('button', { name: `Exercise ${n} options` }).click()
+
 test.beforeEach(async () => {
   await resetEmulators()
 })
@@ -97,7 +102,7 @@ test('log pain and sessions, edit, review history & stats, change a threshold, e
   await waitForDocs('days', 2)
   await page.goto(`/day/${yesterday}`)
   await page.getByRole('link', { name: 'Add session' }).click()
-  await page.getByRole('radio', { name: 'Walking', exact: true }).click()
+  await page.getByLabel('Activity', { exact: true }).selectOption({ label: 'Walking' })
   await page.getByRole('button', { name: '30', exact: true }).click()
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(page.getByTestId('entry-list')).toContainText('Walking')
@@ -141,7 +146,7 @@ test('log pain and sessions, edit, review history & stats, change a threshold, e
   const isMonday = new Date().getDay() === 1
   await expect(weekly.getByTestId('week-cardio').first()).toHaveText(isMonday ? '60' : '75')
   await expect(weekly.getByTestId('week-strength').first()).toHaveText('0')
-  await expect(page.getByTestId('acwr-chart')).toBeVisible()
+  await expect(page.getByTestId('acwr-pending')).toContainText('Shows up in 24 days')
   await expect(page.getByTestId('tolerance-summary')).toBeVisible()
   await expect(page.getByTestId('breakdown-cardio')).toBeVisible()
   await expect(page.getByTestId('streak-longest')).toHaveText('1')
@@ -149,6 +154,7 @@ test('log pain and sessions, edit, review history & stats, change a threshold, e
 
   // --- Change a threshold and see the status change ---
   await nav(page, 'Settings')
+  await openGroup(page, 'Pain and load limits')
   await page.getByTestId('setting-painThreshold').fill('2')
   await page.getByTestId('save-settings').click()
   await expect(page.getByText('Settings saved')).toBeVisible()
@@ -163,7 +169,7 @@ test('log pain and sessions, edit, review history & stats, change a threshold, e
   const downloadPromise = page.waitForEvent('download')
   await page.getByTestId('export-daily').click()
   const download = await downloadPromise
-  expect(download.suggestedFilename()).toBe(`knee-tracker-daily-${today}.csv`)
+  expect(download.suggestedFilename()).toBe(`kilo-daily-${today}.csv`)
   const csv = readFileSync((await download.path())!, 'utf8').trim().split(/\r?\n/)
   expect(csv[0]).toMatch(/^date,logged,daily_pain/)
   expect(csv).toHaveLength(1 + 4)
@@ -228,6 +234,7 @@ test('strength session with an isometric hold, validation and dark mode', async 
   await expect(page.getByLabel('Exercise 1 set 3 kg')).toHaveValue('70')
   await expect(page.getByLabel('Exercise 2 set 4 seconds')).toHaveValue('45')
   // Move it back down and remove a set
+  await openOptions(page, 1)
   await page.getByRole('button', { name: 'Move exercise 1 down' }).click()
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Iso leg extension')
   await page.getByRole('button', { name: 'Remove exercise 1 set 4' }).click()
@@ -247,6 +254,8 @@ test('kitesurfing is built in and weighted by its knee-load factor', async ({ pa
   await signIn(page)
   // Built-in activity, no setup needed
   await page.getByRole('button', { name: 'Kitesurfing', exact: true }).click()
+  // The form opens at the top although the button is far down Today
+  await expect(page.getByRole('heading', { name: 'Log session', exact: true })).toBeInViewport()
   await page.locator('#duration').fill('210')
   await expect(page.getByTestId('form-load')).toHaveText('420 knee-min')
   await expect(page.getByTestId('form-load-detail')).toHaveText('210 min × 2 knee-load factor')
@@ -258,6 +267,7 @@ test('kitesurfing is built in and weighted by its knee-load factor', async ({ pa
 
   // Changing the factor in Settings re-weights the existing session
   await nav(page, 'Settings')
+  await openGroup(page, 'Activities')
   const factor = page.getByLabel('Kitesurfing knee-load factor')
   await expect(factor).toHaveValue('2')
   await expect(page.getByLabel('Walking knee-load factor')).toHaveValue('0.5')
@@ -293,6 +303,7 @@ test('bodyweight exercises count body weight, for past sessions too', async ({ p
 
   // Set body weight
   await nav(page, 'Settings')
+  await openGroup(page, 'Body weight')
   await page.getByTestId('setting-bodyweight').fill('80')
   await page.getByTestId('save-settings').click()
   await expect(page.getByText('Settings saved')).toBeVisible()
@@ -300,6 +311,7 @@ test('bodyweight exercises count body weight, for past sessions too', async ({ p
   // Mark the exercise as bodyweight from the form: the saved session is re-weighted
   await nav(page, 'Today')
   await list.getByTestId('entry-row').first().click()
+  await openOptions(page, 1)
   await page.getByLabel('Exercise 1 uses body weight').check()
   await expect(page.getByText('80 kg is added to each set')).toBeVisible()
   await expect(page.getByTestId('form-load')).toHaveText('2,400 kg')
@@ -314,6 +326,7 @@ test('bodyweight exercises count body weight, for past sessions too', async ({ p
   await page.getByRole('button', { name: 'Knee rehab / strength', exact: true }).click()
   await page.getByLabel('Exercise 1 name').fill('bulgarian split squats')
   await page.getByLabel('Exercise 1 set 1 kg').fill('10')
+  await openOptions(page, 1)
   await expect(page.getByLabel('Exercise 1 uses body weight')).toBeChecked()
   await expect(page.getByTestId('form-load')).toHaveText('2,500 kg') // 10×90 + 10×80 + 10×80
 })
@@ -342,6 +355,7 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Seated DB shoulder press')
   expect(await kgs(3, 3)).toEqual(['26', '26', '26'])
   await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Partial rep dips')
+  await openOptions(page, 5)
   await expect(page.getByLabel('Exercise 5 uses body weight')).toBeChecked()
   await expect(page.getByLabel('Exercise 7 name')).toHaveValue('Overhead triceps extension')
   await expect(page.getByTestId('exercise-target').nth(2)).toHaveText('Target: 3 × 6–10 · 1–2 reps in reserve')
@@ -359,6 +373,8 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(page.getByText('next 5/3/1: 5/3/1 week')).toBeVisible()
   await expect(list).toContainText('Bench press (5/3/1) 3 @ 85 kg, 3 @ 97.5 kg, 7 @ 110 kg, 3 @ 97.5 kg')
+  // The programme moves on to the next day
+  await expect(page.getByTestId('next-workout')).toContainText('Pull A')
 
   // The next Push 1 is the 5/3/1 week, accessories from the last session
   await page.getByRole('button', { name: 'Push A – 5/3/1 bench & quads', exact: true }).click()
@@ -406,6 +422,7 @@ test('pull days A and B: programme templates, targets and quick-dial order', asy
   await page.getByRole('button', { name: 'Pull A – pull-ups & RDL', exact: true }).click()
   await expect(page.getByTestId('exercise-row')).toHaveCount(7)
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Pull-ups')
+  await openOptions(page, 1)
   await expect(page.getByLabel('Exercise 1 uses body weight')).toBeChecked()
   await expect(page.getByTestId('exercise-row').first().getByTestId('set-row')).toHaveCount(4)
   await expect(page.getByLabel('Exercise 1 set 4 kg')).toHaveValue('20')
@@ -445,7 +462,7 @@ test('pull days A and B: programme templates, targets and quick-dial order', asy
   // Knee factors can be overridden per exercise in Settings
   await nav(page, 'Settings')
   const knee = page.getByTestId('knee-exercise-settings')
-  await knee.getByText(/Show \d+ exercises/).click()
+  await openGroup(page, 'Knee load per exercise')
   await expect(knee).toContainText('auto × 0.3 (hip hinge / thrust)')
   await page.getByLabel('Romanian deadlift knee-load factor').fill('0.5')
   await page.getByTestId('save-settings').click()
@@ -458,9 +475,9 @@ test('pull days A and B: programme templates, targets and quick-dial order', asy
 test('live workout: tick sets off, leave and come back, save once at the end', async ({ page }) => {
   await signIn(page)
   const list = page.getByTestId('entry-list')
-  await page.getByRole('button', { name: 'Push A – 5/3/1 bench & quads', exact: true }).click()
-  await page.getByRole('button', { name: 'Start workout' }).click()
-  await expect(page.getByRole('heading', { name: 'Push A – 5/3/1 bench & quads' })).toBeVisible()
+  // One tap from Today
+  await page.getByRole('button', { name: 'Start Push A', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Push A', exact: true })).toBeVisible()
   await expect(page.getByTestId('live-exercise')).toHaveCount(7)
 
   // Only the exercise you're on is open. Finishing it opens the next one.

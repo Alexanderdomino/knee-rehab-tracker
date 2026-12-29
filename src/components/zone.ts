@@ -7,15 +7,15 @@ export const ZONE_HEX: Record<Zone, string> = { green: '#0ca30c', amber: '#fab21
 /** Filled (selected) styles per zone. */
 export const ZONE_FILL: Record<Zone, string> = {
   green: 'bg-zone-green text-white',
-  amber: 'bg-zone-amber text-stone-950',
+  amber: 'bg-zone-amber text-black',
   red: 'bg-zone-red text-white',
 }
 
 /** Subtle (unselected) styles per zone. */
 export const ZONE_SOFT: Record<Zone, string> = {
-  green: 'bg-green-50 text-green-900 ring-green-300 dark:bg-green-950/50 dark:text-green-200 dark:ring-green-800',
-  amber: 'bg-amber-50 text-amber-900 ring-amber-300 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-800',
-  red: 'bg-red-50 text-red-900 ring-red-300 dark:bg-red-950/50 dark:text-red-200 dark:ring-red-800',
+  green: 'bg-green-600/10 text-green-900 dark:bg-green-500/15 dark:text-green-200',
+  amber: 'bg-amber-500/15 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200',
+  red: 'bg-red-600/10 text-red-900 dark:bg-red-500/20 dark:text-red-200',
 }
 
 export const STATUS_ZONE: Record<Status, Zone> = { GREEN: 'green', AMBER: 'amber', RED: 'red' }

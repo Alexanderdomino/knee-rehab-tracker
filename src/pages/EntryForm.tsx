@@ -1,29 +1,23 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
-  applyWendler,
   bbbSets,
   estimatedOneRepMax,
   formatLoad,
-  formatLong,
   isBodyweightExercise,
   isISODate,
   isWendlerLift,
   kneeFactorOf,
   normalizeExerciseName,
   exerciseKneeFactor,
-  exercisesOnOtherDays,
-  programExercises,
   strengthLoad,
   tonnage,
   trainingMax,
   WEEK_LABEL,
   type ActivityType,
   type Entry,
-  type Exercise,
   type Settings,
   type Swelling,
-  type WendlerProgram,
 } from '../domain'
 import { deleteEntry, saveSettings, updateEntry, type EntryInput } from '../data/repo'
 import { logNewSession } from '../data/session'
@@ -41,6 +35,7 @@ import {
   type ExerciseDraft,
   type SetDraft,
 } from '../lib/exerciseDraft'
+import { programDay, startingExercises } from '../lib/program'
 import { useGoBack } from '../lib/useGoBack'
 import { useData } from '../state/data'
 import { useToast, useWrite } from '../state/toast'
@@ -88,7 +83,7 @@ export function EntryForm() {
   const { uid, entries, settings, today, loading } = useData()
   const existing = id ? entries.find((e) => e.id === id) ?? null : null
 
-  if (loading) return <p className="py-10 text-center text-stone-500">Loading…</p>
+  if (loading) return <p className="py-10 text-center text-muted">Loading…</p>
   if (id && !existing) return <NotFound />
   return (
     <EntryFormInner
@@ -108,39 +103,9 @@ function NotFound() {
   return (
     <div>
       <PageHeader title="Entry not found" back={() => goBack()} />
-      <p className="text-stone-600">This entry may have been deleted.</p>
+      <p className="text-muted">This entry may have been deleted.</p>
     </div>
   )
-}
-
-/** Which 5/3/1 day an activity is, if any. */
-function programDay(typeId: string, program: WendlerProgram | null): 'main' | 'bbb' | null {
-  if (!program) return null
-  if (typeId === program.mainActivityId) return 'main'
-  if (typeId === program.bbbActivityId) return 'bbb'
-  return null
-}
-
-/**
- * Exercises to start a new strength session with. A programme day (an activity
- * with a template) follows its template, with each exercise's latest weights;
- * other activities copy their last session ("Repeat last session" always copies
- * that session). Then the 5/3/1 / BBB sets for the bench press.
- */
-function startingExercises(typeId: string, entries: Entry[], settings: Settings, from?: Entry | null): Exercise[] | null {
-  const type = settings.activityTypes.find((t) => t.id === typeId)
-  if (type && type.kind !== 'strength') return null
-  let xs: Exercise[] | null
-  if (from) xs = from.kind === 'strength' && from.exercises?.length ? from.exercises : null
-  else if (type?.template?.length)
-    xs = programExercises(type.template, entries, typeId, exercisesOnOtherDays(settings.activityTypes, typeId))
-  else {
-    const last = latestEntry(entries, typeId)
-    xs = last?.kind === 'strength' && last.exercises?.length ? last.exercises : null
-  }
-  const day = programDay(typeId, settings.wendler)
-  if (day && settings.wendler) xs = applyWendler(xs ?? [], settings.wendler, day)
-  return xs
 }
 
 function initialDraft(existing: Entry | null, entries: Entry[], settings: Settings, today: string, params: URLSearchParams): Draft {
@@ -253,6 +218,21 @@ function EntryFormInner({
 
   const updateExercise = (i: number, patch: Partial<ExerciseDraft>) =>
     set('exercises', d.exercises.map((y, j) => (j === i ? { ...y, ...patch } : y)))
+  // Per-exercise options (order, reps/hold, body weight, remove) fold out; a new exercise starts with them open.
+  const [openOptions, setOpenOptions] = useState<Set<string>>(
+    () => new Set(d.exercises.filter((x) => !x.name.trim()).map((x) => x.key)),
+  )
+  const toggleOptions = (key: string) =>
+    setOpenOptions((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
+  const addExercise = () => {
+    const x = blankExercise()
+    toggleOptions(x.key)
+    set('exercises', [...d.exercises, x])
+  }
   const moveExercise = (from: number, to: number) => set('exercises', moveItem(d.exercises, from, to))
 
   // Marking an exercise as bodyweight is a setting (it applies to every session with that name).
@@ -340,40 +320,38 @@ function EntryFormInner({
     >
       <PageHeader title={existing ? 'Edit session' : 'Log session'} back={() => goBack()} />
 
-      <section className="card space-y-2">
-        <span className="label">Activity</span>
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Activity">
-          {allTypes.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="radio"
-              aria-checked={t.id === type?.id}
-              onClick={() => chooseType(t)}
-              className={`min-h-12 rounded-xl px-3 text-left text-sm font-semibold ring-1 ${
-                t.id === type?.id
-                  ? 'bg-teal-700 text-white ring-2 ring-stone-900 dark:bg-teal-600 dark:ring-white'
-                  : 'bg-stone-100 ring-stone-300 dark:bg-stone-800 dark:ring-stone-700'
-              }`}
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
-        <label className="block pt-1">
-          <span className="label">Date</span>
+      <section className="card divide-y divide-line py-0!">
+        <label className="flex min-h-14 items-center gap-4">
+          <span className="shrink-0">Activity</span>
+          <select
+            aria-label="Activity"
+            className="min-w-0 flex-1 bg-transparent py-3 text-right text-accent outline-offset-4"
+            value={type?.id ?? ''}
+            onChange={(e) => {
+              const t = allTypes.find((x) => x.id === e.target.value)
+              if (t) chooseType(t)
+            }}
+          >
+            {allTypes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-h-14 items-center justify-between gap-4">
+          <span>Date</span>
           <input
             type="date"
-            className="input"
+            className="bg-transparent py-3 text-right text-accent outline-offset-4"
             value={d.date}
             max={today}
             onChange={(e) => set('date', e.target.value)}
           />
         </label>
-        {d.date !== today && isISODate(d.date) && <p className="text-sm text-stone-500">{formatLong(d.date)}</p>}
       </section>
 
-      <section className="card space-y-3">
+      <section className={strength ? '' : 'card space-y-4'}>
         {!strength && (
         <div>
           <label className="label" htmlFor="duration">
@@ -385,10 +363,10 @@ function EntryFormInner({
                 key={m}
                 type="button"
                 onClick={() => set('durationMin', String(m))}
-                className={`h-11 rounded-lg text-sm font-semibold ring-1 ${
+                className={`h-11 rounded-xl text-sm font-semibold ${
                   d.durationMin === String(m)
-                    ? 'bg-teal-700 text-white ring-teal-700 dark:bg-teal-600'
-                    : 'bg-stone-100 ring-stone-300 dark:bg-stone-800 dark:ring-stone-700'
+                    ? 'bg-brand text-white'
+                    : 'bg-fill'
                 }`}
               >
                 {m}
@@ -420,15 +398,15 @@ function EntryFormInner({
 
         {strength && (
           <div>
-            <span className="label">Exercises — load = reps × kg per set (a hold counts its seconds ÷ 3 as reps)</span>
+            <h2 className="group-title mt-3">Exercises</h2>
             {day && settings.wendler && (
-              <div className="mb-3 rounded-xl bg-teal-50 p-3 text-sm ring-1 ring-teal-200 dark:bg-teal-950/40 dark:ring-teal-900" data-testid="wendler-banner">
+              <div className="mb-3 rounded-[1.25rem] bg-brand/10 p-4 text-sm" data-testid="wendler-banner">
                 {day === 'main' ? (
                   <>
                     <p className="font-semibold">
                       {settings.wendler.lift} 5/3/1 · {WEEK_LABEL[settings.wendler.week]}
                     </p>
-                    <p className="text-stone-600 dark:text-stone-300">
+                    <p className="text-muted">
                       Training max {Math.round(trainingMax(settings.wendler) * 100) / 100} kg ({settings.wendler.tmPercent}% of 1RM{' '}
                       {settings.wendler.oneRepMax} kg).
                       {settings.wendler.week !== 4 && ' The set marked + is AMRAP: do as many good reps as you can and enter them.'}
@@ -446,7 +424,7 @@ function EntryFormInner({
                     training max ({bbbSets(settings.wendler)[0].loadKg} kg).
                   </p>
                 )}
-                <Link to="/settings" className="mt-1 inline-block text-xs font-semibold text-teal-700 underline dark:text-teal-400">
+                <Link to="/settings" className="mt-1 inline-block text-sm font-medium text-accent">
                   Change 1RM, week or percentages in Settings
                 </Link>
               </div>
@@ -455,97 +433,112 @@ function EntryFormInner({
               {d.exercises.map((x, i) => {
                 const isBw = !!x.name.trim() && isBodyweightExercise(x.name, bodyweightExercises)
                 const unit = x.hold ? 'seconds' : 'reps'
+                const showOptions = openOptions.has(x.key)
                 const updateSet = (j: number, patch: Partial<SetDraft>) =>
                   updateExercise(i, { sets: x.sets.map((y, k) => (k === j ? { ...y, ...patch } : y)) })
                 return (
-                  <div key={x.key} className="space-y-2 rounded-xl bg-stone-50 p-2 ring-1 ring-stone-200 dark:bg-stone-950 dark:ring-stone-800" data-testid="exercise-row">
-                    <div className="flex gap-2">
+                  <div key={x.key} className="card space-y-3" data-testid="exercise-row">
+                    <div className="flex items-center gap-1">
                       <input
-                        className="input flex-1"
-                        placeholder="Exercise"
+                        className="min-h-11 min-w-0 flex-1 rounded-lg bg-transparent px-1 text-lg font-semibold outline-none placeholder:text-faint focus:bg-fill"
+                        placeholder="Exercise name"
                         aria-label={`Exercise ${i + 1} name`}
                         value={x.name}
                         onChange={(e) => updateExercise(i, { name: e.target.value })}
                       />
                       <button
                         type="button"
-                        className="h-12 w-12 shrink-0 rounded-xl text-stone-500 ring-1 ring-stone-300 dark:ring-stone-700"
-                        aria-label={`Remove exercise ${i + 1}`}
-                        onClick={() => set('exercises', d.exercises.filter((_, j) => j !== i))}
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${showOptions ? 'bg-fill text-ink' : 'text-accent'}`}
+                        aria-label={`Exercise ${i + 1} options`}
+                        aria-expanded={showOptions}
+                        onClick={() => toggleOptions(x.key)}
                       >
-                        <Icon name="trash" className="mx-auto" />
+                        <Icon name="more" strokeWidth={3.5} />
                       </button>
                     </div>
 
                     {x.target && (
-                      <p className="px-1 text-xs font-medium text-teal-800 dark:text-teal-300" data-testid="exercise-target">
+                      <p className="px-1 text-sm text-muted" data-testid="exercise-target">
                         Target: {x.target}
                       </p>
                     )}
                     {(() => {
                       const own = x.name.trim() ? exerciseKneeFactor(x.name, loadCtx) : null
                       return own && own.factor > 0 ? (
-                        <p className="px-1 text-xs font-medium text-amber-800 dark:text-amber-300" data-testid="exercise-knee">
+                        <p className="px-1 text-sm text-amber-800 dark:text-amber-300" data-testid="exercise-knee">
                           Counts as knee load × {own.factor}
                         </p>
                       ) : null
                     })()}
 
-                    <div className="flex items-center gap-1.5">
-                      <span className="mr-auto text-xs text-stone-500">Move</span>
-                      {(
-                        [
-                          ['top', 'to top', 0],
-                          ['up', 'up', i - 1],
-                          ['down', 'down', i + 1],
-                        ] as const
-                      ).map(([icon, label, to]) => (
-                        <button
-                          key={icon}
-                          type="button"
-                          className="h-11 w-11 rounded-lg text-stone-600 ring-1 ring-stone-300 disabled:opacity-30 dark:text-stone-300 dark:ring-stone-700"
-                          aria-label={`Move exercise ${i + 1} ${label}`}
-                          disabled={icon === 'down' ? i === d.exercises.length - 1 : i === 0}
-                          onClick={() => moveExercise(i, to)}
-                        >
-                          <Icon name={icon} className="mx-auto" />
-                        </button>
-                      ))}
-                    </div>
+                    {showOptions && (
+                      <div className="space-y-2 rounded-2xl bg-fill p-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="mr-auto text-[15px]">Move</span>
+                          {(
+                            [
+                              ['top', 'to top', 0],
+                              ['up', 'up', i - 1],
+                              ['down', 'down', i + 1],
+                            ] as const
+                          ).map(([icon, label, to]) => (
+                            <button
+                              key={icon}
+                              type="button"
+                              className="h-11 w-11 rounded-full bg-surface text-accent disabled:opacity-30"
+                              aria-label={`Move exercise ${i + 1} ${label}`}
+                              disabled={icon === 'down' ? i === d.exercises.length - 1 : i === 0}
+                              onClick={() => moveExercise(i, to)}
+                            >
+                              <Icon name={icon} className="mx-auto" />
+                            </button>
+                          ))}
+                        </div>
 
-                    <Segmented
-                      label={`Exercise ${i + 1} type`}
-                      value={x.hold ? 'hold' : 'reps'}
-                      onChange={(v) => updateExercise(i, { hold: v === 'hold' })}
-                      options={[
-                        { value: 'reps', label: 'Reps' },
-                        { value: 'hold', label: 'Hold (seconds)' },
-                      ]}
-                    />
+                        <Segmented
+                          label={`Exercise ${i + 1} type`}
+                          value={x.hold ? 'hold' : 'reps'}
+                          onChange={(v) => updateExercise(i, { hold: v === 'hold' })}
+                          options={[
+                            { value: 'reps', label: 'Reps' },
+                            { value: 'hold', label: 'Hold (seconds)' },
+                          ]}
+                        />
 
-                    <label className="flex min-h-11 items-center gap-3 text-sm">
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 accent-teal-700"
-                        checked={isBw}
-                        disabled={!x.name.trim()}
-                        aria-label={`Exercise ${i + 1} uses body weight`}
-                        onChange={(e) => toggleBodyweight(x.name, e.target.checked)}
-                      />
-                      <span>
-                        Uses body weight
-                        {isBw && (
-                          <span className="block text-xs text-stone-500">
-                            {settings.bodyweightKg
-                              ? `${settings.bodyweightKg} kg is added to each set — enter only extra weight below.`
-                              : 'Set your body weight in Settings so it counts.'}
+                        <label className="flex min-h-11 items-center gap-3 text-[15px]">
+                          <input
+                            type="checkbox"
+                            className="h-5 w-5 shrink-0 accent-brand"
+                            checked={isBw}
+                            disabled={!x.name.trim()}
+                            aria-label={`Exercise ${i + 1} uses body weight`}
+                            onChange={(e) => toggleBodyweight(x.name, e.target.checked)}
+                          />
+                          <span>
+                            Uses body weight
+                            {isBw && (
+                              <span className="block text-xs text-muted">
+                                {settings.bodyweightKg
+                                  ? `${settings.bodyweightKg} kg is added to each set — enter only extra weight below.`
+                                  : 'Set your body weight in Settings so it counts.'}
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </span>
-                    </label>
+                        </label>
+
+                        <button
+                          type="button"
+                          className="min-h-11 text-[15px] font-medium text-red-700 dark:text-red-400"
+                          aria-label={`Remove exercise ${i + 1}`}
+                          onClick={() => set('exercises', d.exercises.filter((_, j) => j !== i))}
+                        >
+                          Remove exercise
+                        </button>
+                      </div>
+                    )}
 
                     <div className="space-y-1.5" role="group" aria-label={`Exercise ${i + 1} sets`}>
-                      <div className="grid grid-cols-[2rem_1fr_1fr_2.75rem] gap-2 px-1 text-xs text-stone-500">
+                      <div className="grid grid-cols-[2rem_1fr_1fr_2.75rem] gap-2 px-1 text-xs text-muted">
                         <span>Set</span>
                         <span>{unit}</span>
                         <span>{isBw ? '+ kg' : 'kg'}</span>
@@ -554,7 +547,7 @@ function EntryFormInner({
                       {x.sets.map((setDraft, j) => (
                         <div key={j} className="grid grid-cols-[2rem_1fr_1fr_2.75rem] items-center gap-2" data-testid="set-row">
                           <span
-                            className={`text-center text-sm font-semibold ${setDraft.amrap ? 'text-teal-700 dark:text-teal-400' : 'text-stone-500'}`}
+                            className={`text-center text-sm font-semibold ${setDraft.amrap ? 'text-accent' : 'text-muted'}`}
                             title={setDraft.amrap ? 'AMRAP: as many reps as possible' : undefined}
                           >
                             {j + 1}
@@ -576,7 +569,7 @@ function EntryFormInner({
                           />
                           <button
                             type="button"
-                            className="h-11 w-11 rounded-lg text-stone-500 ring-1 ring-stone-300 disabled:opacity-30 dark:ring-stone-700"
+                            className="h-11 w-11 rounded-full text-faint disabled:opacity-30"
                             aria-label={`Remove exercise ${i + 1} set ${j + 1}`}
                             disabled={x.sets.length === 1}
                             onClick={() => updateExercise(i, { sets: x.sets.filter((_, k) => k !== j) })}
@@ -587,17 +580,17 @@ function EntryFormInner({
                       ))}
                       <button
                         type="button"
-                        className="min-h-11 w-full rounded-lg text-sm font-semibold text-teal-700 ring-1 ring-stone-300 dark:text-teal-400 dark:ring-stone-700"
+                        className="min-h-11 px-1 text-[15px] font-medium text-accent"
                         aria-label={`Add set to exercise ${i + 1}`}
                         onClick={() => updateExercise(i, { sets: [...x.sets, { ...(x.sets.at(-1) ?? blankSet()), amrap: false }] })}
                       >
-                        + Add set
+                        Add set
                       </button>
                     </div>
                   </div>
                 )
               })}
-              <button type="button" className="btn-secondary w-full" onClick={() => set('exercises', [...d.exercises, blankExercise()])}>
+              <button type="button" className="btn w-full bg-surface text-accent" onClick={addExercise}>
                 <Icon name="plus" /> Add exercise
               </button>
             </div>
@@ -605,13 +598,14 @@ function EntryFormInner({
         )}
       </section>
 
-      <section className="card space-y-4">
+      <section className="card space-y-5">
+        <h2 className="text-lg font-semibold">How it felt</h2>
         <div>
-          <span className="label">Knee pain during (optional, tap again to clear)</span>
+          <span className="label">Knee pain during</span>
           <PainScale value={d.painDuring} onChange={(v) => set('painDuring', v)} label="Pain during" allowClear size="md" settings={settings} />
         </div>
         <div>
-          <span className="label">Knee pain next morning (optional — add it tomorrow)</span>
+          <span className="label">Knee pain next morning (add it tomorrow)</span>
           <PainScale value={d.painNextMorning} onChange={(v) => set('painNextMorning', v)} label="Pain next morning" allowClear size="md" settings={settings} />
         </div>
         <div>
@@ -647,18 +641,18 @@ function EntryFormInner({
         </ul>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 border-t border-stone-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-stone-800 dark:bg-stone-900/95">
+      <div className="action-bar">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           <div className="text-sm leading-tight">
-            <span className="block text-xs text-stone-500">{strength ? 'Volume' : 'Cardio load'}</span>
+            <span className="block text-xs text-muted">{strength ? 'Volume' : 'Cardio load'}</span>
             <span className="text-lg font-bold tabular-nums" data-testid="form-load">{loadLabel}</span>
             {!strength && (
-              <span className="block text-xs text-stone-500" data-testid="form-load-detail">
+              <span className="block text-xs text-muted" data-testid="form-load-detail">
                 {minutes} min × {kneeFactor} knee-load factor
               </span>
             )}
             {strength && Math.round(kneeLoad) !== Math.round(volume) && (
-              <span className="block text-xs text-stone-500" data-testid="form-load-detail">
+              <span className="block text-xs text-muted" data-testid="form-load-detail">
                 Knee load {formatLoad(kneeLoad, 'strength')}
               </span>
             )}

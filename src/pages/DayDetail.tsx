@@ -28,14 +28,14 @@ export function DayDetail() {
     <div className="space-y-4">
       <PageHeader title={formatLong(date)} back={() => goBack('/history')} />
       {!point?.logged && (
-        <p className="rounded-xl border-2 border-dashed border-stone-300 p-3 text-sm text-stone-600 dark:border-stone-700 dark:text-stone-400">
+        <p className="px-1 text-sm text-muted">
           Not logged — this day counts as pain 0 and load 0 in statistics, but never as a green day for progression.
         </p>
       )}
       <section className="card">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-lg font-semibold">Daily knee pain</h2>
-          <span className="text-sm text-stone-500">{pain === null ? 'Not logged' : 'Tap again to clear'}</span>
+          <span className="text-sm text-muted">{pain === null ? 'Not logged' : 'Tap again to clear'}</span>
         </div>
         <PainScale
           value={pain}
@@ -47,8 +47,8 @@ export function DayDetail() {
         />
       </section>
       <section className="card">
-        <h2 className="text-lg font-semibold">Sessions</h2>
-        {entries.length === 0 && <p className="py-2 text-sm text-stone-500">No sessions.</p>}
+        <h2 className="mb-1 text-lg font-semibold">Sessions</h2>
+        {entries.length === 0 && <p className="py-2 text-sm text-muted">No sessions.</p>}
         <EntryList entries={entries} />
         <Link to={`/entry/new?date=${date}`} className="btn-secondary mt-2 w-full">
           <Icon name="plus" /> Add session

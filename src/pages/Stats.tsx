@@ -79,12 +79,12 @@ export function Stats() {
   const streaks = useMemo(() => greenStreaks(series, settings), [series, settings])
   const timeline = useMemo(() => statusTimeline(series, settings), [series, settings])
 
-  if (loading) return <p className="py-10 text-center text-stone-500">Loading…</p>
+  if (loading) return <p className="py-10 text-center text-muted">Loading…</p>
   if (series.length === 0) {
     return (
       <div>
-        <PageHeader title="Statistics" />
-        <p className="card text-stone-600 dark:text-stone-400">No data yet — log some pain scores and sessions first.</p>
+        <PageHeader title="Stats" />
+        <p className="card text-muted">No data yet — log some pain scores and sessions first.</p>
       </div>
     )
   }
@@ -118,7 +118,7 @@ export function Stats() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Statistics" />
+      <PageHeader title="Stats" />
       <Segmented
         label="Range"
         value={range}
@@ -130,46 +130,54 @@ export function Stats() {
         ]}
       />
 
-      <section className="grid grid-cols-2 gap-3" data-testid="streaks">
-        <div className="card">
-          <p className="text-xs font-semibold text-stone-500 uppercase">Current green streak</p>
-          <p className="text-3xl font-bold tabular-nums" data-testid="streak-current">{streaks.current}</p>
-          <p className="text-xs text-stone-500">logged days</p>
+      <section className="card" data-testid="streaks">
+        <h2 className="section-title mb-2">Days in the green</h2>
+        <div className="grid grid-cols-2 divide-x divide-line">
+          <div>
+            <p className="text-3xl font-semibold tabular-nums" data-testid="streak-current">{streaks.current}</p>
+            <p className="text-sm text-muted">in a row now</p>
+          </div>
+          <div className="pl-4">
+            <p className="text-3xl font-semibold tabular-nums" data-testid="streak-longest">{streaks.longest}</p>
+            <p className="text-sm text-muted">longest</p>
+          </div>
         </div>
-        <div className="card">
-          <p className="text-xs font-semibold text-stone-500 uppercase">Longest green streak</p>
-          <p className="text-3xl font-bold tabular-nums" data-testid="streak-longest">{streaks.longest}</p>
-          <p className="text-xs text-stone-500">logged days</p>
-        </div>
-        <p className="col-span-2 -mt-1 text-xs text-stone-500">Days you didn’t log are skipped — they don’t extend or break a streak.</p>
+        <p className="mt-3 text-xs text-muted">Days you didn’t log are skipped. They don’t extend or break a streak.</p>
       </section>
 
       <section className="card">
-        <h2 className="section-title">Load & pain</h2>
+        <h2 className="section-title">Load and pain</h2>
         <LoadPainChart data={daily} settings={settings} streams={streams} />
-        <p className="mt-2 text-xs text-stone-500">Strength load = sets × reps × kg (holds: seconds ÷ 3 count as reps). Cardio load = minutes × the activity’s knee-load factor (knee-min).</p>
+        <p className="mt-2 text-xs text-muted">Strength load = sets × reps × kg (holds: seconds ÷ 3 count as reps). Cardio load = minutes × the activity’s knee-load factor (knee-min).</p>
       </section>
 
       <section className="card">
-        <h2 className="section-title">Weekly summary</h2>
+        <h2 className="section-title">Week by week</h2>
         <WeeklyTable weeks={[...weeksVisible].reverse()} />
       </section>
 
       {streams.length > 0 && (
         <section className="card">
-          <h2 className="section-title">Acute vs chronic load</h2>
-          <StreamToggle streams={streams} value={acwrStream} onChange={setAcwrStream} />
-          <AcwrChart data={acwrVisible} settings={settings} stream={acwrStream} />
-          {series.length < 28 && <p className="mt-2 text-xs text-stone-500">ACWR needs 28 days of history — not enough data yet ({series.length} days).</p>}
+          <h2 className="section-title">Recent load against your usual</h2>
+          {series.length < 28 ? (
+            <p className="text-sm text-muted" data-testid="acwr-pending">
+              Compares your last 7 days with your last 28. Shows up in {28 - series.length} day{series.length === 27 ? '' : 's'}.
+            </p>
+          ) : (
+            <>
+              <StreamToggle streams={streams} value={acwrStream} onChange={setAcwrStream} />
+              <AcwrChart data={acwrVisible} settings={settings} stream={acwrStream} />
+            </>
+          )}
         </section>
       )}
 
       {streams.length > 0 && (
         <section className="card">
-          <h2 className="section-title">Load vs next-day pain</h2>
+          <h2 className="section-title">Load and next-day pain</h2>
           <StreamToggle streams={streams} value={toleranceStream} onChange={setToleranceStream} />
           <ToleranceChart t={tolerance} settings={settings} stream={toleranceStream} />
-          <p className="mt-2 text-sm text-stone-700 dark:text-stone-300" data-testid="tolerance-summary">
+          <p className="mt-2 text-sm text-ink" data-testid="tolerance-summary">
             {tolerance.points.length === 0 ? (
               'Not enough data yet: needs days followed by a logged pain score.'
             ) : tolerance.greenRange ? (
@@ -190,20 +198,20 @@ export function Stats() {
               'Next-day pain has not been green after any logged day yet.'
             )}
           </p>
-          <p className="mt-1 text-xs text-stone-500">Only pairs where the next day has a logged pain score are shown.</p>
+          <p className="mt-1 text-xs text-muted">Only pairs where the next day has a logged pain score are shown.</p>
         </section>
       )}
 
       {volumeKeys.length > 0 && (
         <section className="card">
-          <h2 className="section-title">Training volume by day per week (kg)</h2>
+          <h2 className="section-title">Weekly volume by workout (kg)</h2>
           <BreakdownChart
             rows={foldRows(weeksVisible, (w) => w.volumeByActivity, volumeKeys)}
             types={withOther(volumeKeys, volumeTypes)}
             unit="kg"
             testId="breakdown-volume"
           />
-          <p className="mt-2 text-xs text-stone-500">
+          <p className="mt-2 text-xs text-muted">
             Everything you lifted, including days that don’t count as knee load (knee-load factor 0, e.g. Push and Pull day).
           </p>
         </section>
@@ -211,7 +219,7 @@ export function Stats() {
 
       {exerciseKeys.length > 0 && (
         <section className="card">
-          <h2 className="section-title">Training volume by exercise per week (kg)</h2>
+          <h2 className="section-title">Weekly volume by exercise (kg)</h2>
           <BreakdownChart
             rows={foldRows(weeksVisible, (w) => w.tonnageByExercise, exerciseKeys)}
             types={withOther(exerciseKeys, Object.keys(exerciseTotals).filter((k) => exerciseTotals[k] > 0))}
@@ -223,7 +231,7 @@ export function Stats() {
 
       {cardioKeys.length > 0 && (
         <section className="card">
-          <h2 className="section-title">Cardio by activity per week (knee-min)</h2>
+          <h2 className="section-title">Weekly cardio (knee-min)</h2>
           <BreakdownChart
             rows={foldRows(weeksVisible, (w) => w.cardioByType, cardioKeys)}
             types={withOther(cardioKeys, cardioTypes)}
@@ -242,9 +250,9 @@ export function Stats() {
               <div className="text-sm">
                 <p className="font-semibold">
                   {formatLong(c.date)}
-                  {c.from && <span className="font-normal text-stone-500"> · from {c.from}</span>}
+                  {c.from && <span className="font-normal text-muted"> · from {c.from}</span>}
                 </p>
-                <ul className="text-stone-600 dark:text-stone-400">
+                <ul className="text-muted">
                   {c.reasons.map((r) => (
                     <li key={r}>{r}</li>
                   ))}
@@ -274,7 +282,7 @@ function WeeklyTable({ weeks }: { weeks: WeekSummary[] }) {
     <div className="-mx-4 overflow-x-auto px-4">
       <table className="w-full min-w-[700px] text-sm tabular-nums" data-testid="weekly-table">
         <thead>
-          <tr className="text-left text-xs text-stone-500">
+          <tr className="text-left text-xs text-muted">
             <th className="py-1 pr-2 font-semibold">Week of</th>
             <th className="px-1 text-right font-semibold">Volume kg</th>
             <th className="px-1 text-right font-semibold">Knee kg</th>
@@ -291,7 +299,7 @@ function WeeklyTable({ weeks }: { weeks: WeekSummary[] }) {
           {weeks.map((w) => {
             const avgZone = painZone(w.avgPain, settings)
             return (
-              <tr key={w.weekStart} className="border-t border-stone-200 dark:border-stone-800">
+              <tr key={w.weekStart} className="border-t border-line">
                 <td className="py-2 pr-2">{formatShort(w.weekStart)}</td>
                 <td className="px-1 text-right" data-testid="week-volume">{Math.round(w.strengthVolume).toLocaleString('en-US')}</td>
                 <td className="px-1 text-right" data-testid="week-strength">{Math.round(w.strengthLoad).toLocaleString('en-US')}</td>
@@ -302,14 +310,14 @@ function WeeklyTable({ weeks }: { weeks: WeekSummary[] }) {
                 <td className={`px-1 text-right ${w.maxPain > settings.painThreshold ? bad : ''}`}>{w.maxPain}</td>
                 <td className={`px-1 text-right ${w.daysOverThreshold > 0 ? bad : ''}`}>{w.daysOverThreshold}</td>
                 <td className="px-1 text-right">
-                  {w.daysLogged}/7{w.daysInRange < 7 && <span className="text-xs text-stone-500"> ({w.daysInRange} in range)</span>}
+                  {w.daysLogged}/7{w.daysInRange < 7 && <span className="text-xs text-muted"> ({w.daysInRange} in range)</span>}
                 </td>
               </tr>
             )
           })}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-stone-500">Volume = everything lifted; Knee kg = volume × each day’s knee-load factor (what the guidance uses). Highlighted cells broke a rule (WoW above +{settings.maxWeeklyIncreasePct}%, pain over threshold). Average pain counts unlogged days as 0.</p>
+      <p className="mt-2 text-xs text-muted">Volume = everything lifted; Knee kg = volume × each day’s knee-load factor (what the guidance uses). Highlighted cells broke a rule (WoW above +{settings.maxWeeklyIncreasePct}%, pain over threshold). Average pain counts unlogged days as 0.</p>
     </div>
   )
 }

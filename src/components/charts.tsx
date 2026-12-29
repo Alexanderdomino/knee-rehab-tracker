@@ -34,11 +34,11 @@ import { SERIES, ZONE_HEX, ZONE_LABEL } from './zone'
 
 /** Axis ticks: 12500 → "12.5k". */
 const compact = (v: number) => (Math.abs(v) >= 1000 ? `${Math.round(v / 100) / 10}k` : `${Math.round(v * 10) / 10}`)
-const INK = '#78716c'
+const INK = '#86868b'
 
 function TipBox({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg bg-white px-3 py-2 text-xs shadow-lg ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-700">{children}</div>
+    <div className="rounded-lg bg-surface px-3 py-2 text-xs shadow-lg ring-1 ring-line">{children}</div>
   )
 }
 
@@ -67,7 +67,7 @@ function DailyTip({ active, payload }: DailyTipProps) {
           <p>Pain: {p.painLogged ? p.pain : '0 (pain not logged)'}</p>
         </>
       ) : (
-        <p className="text-stone-500">Not logged — counted as pain 0, no load</p>
+        <p className="text-muted">Not logged — counted as pain 0, no load</p>
       )}
     </TipBox>
   )
@@ -85,11 +85,11 @@ export function LoadPainChart({ data, settings, streams }: { data: DailyPoint[];
     <div data-testid="load-pain-chart">
       {streams.map((stream) => (
         <div key={stream} className="mb-2">
-          <p className="mb-1 text-xs font-semibold text-stone-500">
+          <p className="mb-1 text-xs font-semibold text-muted">
             {stream === 'strength' ? 'Knee strength load per day (kg)' : 'Cardio load per day (knee-min)'}
           </p>
           <ResponsiveContainer width="100%" height={130}>
-            <BarChart data={data} syncId="daily" margin={{ top: 4, right: 8, left: -8, bottom: 0 }} barCategoryGap={1}>
+            <BarChart data={data} syncId="daily" margin={{ top: 4, right: 22, left: -8, bottom: 0 }} barCategoryGap={1}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="date" hide />
               <YAxis {...axisProps} width={52} allowDecimals={false} tickFormatter={compact} />
@@ -106,9 +106,9 @@ export function LoadPainChart({ data, settings, streams }: { data: DailyPoint[];
           </ResponsiveContainer>
         </div>
       ))}
-      <p className="mt-2 mb-1 text-xs font-semibold text-stone-500">Daily pain (0–10) with zones and threshold</p>
+      <p className="mt-2 mb-1 text-xs font-semibold text-muted">Daily pain (0–10) with zones and threshold</p>
       <ResponsiveContainer width="100%" height={170}>
-        <ComposedChart data={data} syncId="daily" margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+        <ComposedChart data={data} syncId="daily" margin={{ top: 4, right: 22, left: -8, bottom: 0 }}>
           <ReferenceArea y1={0} y2={settings.greenMax + 0.5} fill={ZONE_HEX.green} fillOpacity={0.1} ifOverflow="hidden" />
           <ReferenceArea y1={settings.greenMax + 0.5} y2={settings.amberMax + 0.5} fill={ZONE_HEX.amber} fillOpacity={0.14} ifOverflow="hidden" />
           <ReferenceArea y1={settings.amberMax + 0.5} y2={10} fill={ZONE_HEX.red} fillOpacity={0.1} ifOverflow="hidden" />
@@ -125,7 +125,7 @@ export function LoadPainChart({ data, settings, streams }: { data: DailyPoint[];
             dataKey="pain"
             name="Pain"
             stroke="currentColor"
-            className="text-stone-700 dark:text-stone-200"
+            className="text-ink"
             strokeWidth={2}
             isAnimationActive={false}
             dot={(props: { cx?: number; cy?: number; payload?: DailyPoint; index?: number }) => {
@@ -143,7 +143,7 @@ export function LoadPainChart({ data, settings, streams }: { data: DailyPoint[];
       <ChartKey
         items={[
           { swatch: <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: ZONE_HEX.green }} />, label: 'Logged pain (zone colour)' },
-          { swatch: <span className="inline-block h-2.5 w-2.5 rounded-full border border-dashed border-stone-500" />, label: 'Not logged (0)' },
+          { swatch: <span className="inline-block h-2.5 w-2.5 rounded-full border border-dashed border-muted" />, label: 'Not logged (0)' },
           { swatch: <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: ZONE_HEX.red }} />, label: 'Pain threshold' },
         ]}
       />
@@ -153,7 +153,7 @@ export function LoadPainChart({ data, settings, streams }: { data: DailyPoint[];
 
 function ChartKey({ items }: { items: { swatch: ReactNode; label: string }[] }) {
   return (
-    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-600 dark:text-stone-400">
+    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
       {items.map((i) => (
         <li key={i.label} className="flex items-center gap-1.5">
           {i.swatch}
@@ -188,9 +188,9 @@ export function AcwrChart({ data, settings, stream }: { data: AcwrPoint[]; setti
   const maxRatio = Math.max(2, ...data.map((d) => d.acwr ?? 0))
   return (
     <div data-testid="acwr-chart">
-      <p className="mb-1 text-xs font-semibold text-stone-500">Rolling average daily {STREAM_LABEL[stream].toLowerCase()} load ({STREAM_UNIT[stream]})</p>
+      <p className="mb-1 text-xs font-semibold text-muted">Rolling average daily {STREAM_LABEL[stream].toLowerCase()} load ({STREAM_UNIT[stream]})</p>
       <ResponsiveContainer width="100%" height={150}>
-        <LineChart data={data} syncId="acwr" margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+        <LineChart data={data} syncId="acwr" margin={{ top: 4, right: 22, left: -8, bottom: 0 }}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="date" hide />
           <YAxis {...axisProps} width={52} tickFormatter={compact} />
@@ -200,18 +200,18 @@ export function AcwrChart({ data, settings, stream }: { data: AcwrPoint[]; setti
           <Line dataKey="chronic" name="Chronic (28 d)" stroke={SERIES[1]} strokeWidth={2} dot={false} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
-      <p className="mt-2 mb-1 text-xs font-semibold text-stone-500">
+      <p className="mt-2 mb-1 text-xs font-semibold text-muted">
         Acute:chronic ratio (green band = your limits {settings.acwrLower}–{settings.acwrUpper})
       </p>
       <ResponsiveContainer width="100%" height={140}>
-        <LineChart data={data} syncId="acwr" margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+        <LineChart data={data} syncId="acwr" margin={{ top: 4, right: 22, left: -8, bottom: 0 }}>
           <ReferenceArea y1={settings.acwrLower} y2={settings.acwrUpper} fill={ZONE_HEX.green} fillOpacity={0.12} />
           <ReferenceLine y={settings.acwrUpper} stroke={ZONE_HEX.red} strokeDasharray="5 4" />
           <ReferenceLine y={settings.acwrLower} stroke={INK} strokeDasharray="5 4" />
           <XAxis dataKey="date" {...axisProps} tickFormatter={formatShort} interval={interval} minTickGap={8} />
           <YAxis {...axisProps} width={52} domain={[0, Math.ceil(maxRatio * 2) / 2]} />
           <Tooltip content={<AcwrTip unit={STREAM_UNIT[stream]} />} />
-          <Line dataKey="acwr" name="ACWR" stroke="currentColor" className="text-stone-700 dark:text-stone-200" strokeWidth={2} dot={false} isAnimationActive={false} />
+          <Line dataKey="acwr" name="ACWR" stroke="currentColor" className="text-ink" strokeWidth={2} dot={false} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -243,7 +243,7 @@ export function ToleranceChart({ t, settings, stream }: { t: ToleranceSummary; s
   return (
     <div data-testid="tolerance-chart">
       <ResponsiveContainer width="100%" height={220}>
-        <ScatterChart margin={{ top: 8, right: 8, left: -8, bottom: 8 }}>
+        <ScatterChart margin={{ top: 8, right: 22, left: -8, bottom: 8 }}>
           <CartesianGrid />
           {t.safeUpTo !== null && t.safeUpTo > 0 && (
             <ReferenceArea x1={0} x2={t.safeUpTo} fill={ZONE_HEX.green} fillOpacity={0.1} />
@@ -284,7 +284,7 @@ export function ExerciseProgressChart({ data }: { data: { date: string; kg: numb
   return (
     <div data-testid="exercise-progress-chart">
       <ResponsiveContainer width="100%" height={180}>
-        <LineChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+        <LineChart data={data} margin={{ top: 8, right: 22, left: -8, bottom: 0 }}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="date" {...axisProps} tickFormatter={formatShort} minTickGap={12} />
           <YAxis {...axisProps} width={52} domain={['auto', 'auto']} tickFormatter={compact} />
@@ -312,7 +312,7 @@ export function BreakdownChart({
   return (
     <div data-testid={testId}>
       <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={data} margin={{ top: 4, right: 8, left: -8, bottom: 0 }} barCategoryGap="20%">
+        <BarChart data={data} margin={{ top: 4, right: 22, left: -8, bottom: 0 }} barCategoryGap="20%">
           <CartesianGrid vertical={false} />
           <XAxis dataKey="week" {...axisProps} tickFormatter={formatShort} minTickGap={8} />
           <YAxis {...axisProps} width={52} allowDecimals={false} tickFormatter={compact} />

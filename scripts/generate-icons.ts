@@ -7,6 +7,7 @@ const svg = readFileSync('public/favicon.svg', 'utf8')
 const targets: [string, number, boolean][] = [
   ['public/pwa-192x192.png', 192, false],
   ['public/pwa-512x512.png', 512, false],
+  ['public/pwa-maskable-512x512.png', 512, true],
   ['public/apple-touch-icon.png', 180, true],
 ]
 
@@ -14,10 +15,10 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const page = await browser.newPage()
 for (const [file, size, square] of targets) {
   await page.setViewportSize({ width: size, height: size })
-  // Apple adds its own rounded mask, so give it a full-bleed square background.
-  const bg = square ? 'background:#0f766e;' : ''
+  // iOS and Android add their own mask, so those icons are full-bleed squares.
+  const art = square ? svg.replace('rx="114"', 'rx="0"') : svg
   await page.setContent(
-    `<html><body style="margin:0;${bg}"><div style="width:${size}px;height:${size}px">${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}</div></body></html>`,
+    `<html><body style="margin:0"><div style="width:${size}px;height:${size}px">${art.replace('<svg ', `<svg width="${size}" height="${size}" `)}</div></body></html>`,
   )
   await page.screenshot({ path: file, omitBackground: !square })
   console.log('wrote', file)
