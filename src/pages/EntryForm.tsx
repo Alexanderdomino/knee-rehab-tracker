@@ -13,6 +13,10 @@ import {
   isWendlerLift,
   kneeFactorOf,
   normalizeExerciseName,
+  exerciseKneeFactor,
+  exercisesOnOtherDays,
+  programExercises,
+  strengthLoad,
   tonnage,
   trainingMax,
   WEEK_LABEL,
@@ -47,6 +51,8 @@ interface ExerciseDraft {
   /** Isometric hold: each set records seconds instead of reps. */
   hold: boolean
   sets: SetDraft[]
+  /** Programme target from the activity's template, e.g. "3 × 8–12 · 1–2 reps in reserve". */
+  target?: string
 }
 
 interface Draft {
@@ -72,6 +78,7 @@ const toExerciseDraft = (x: Exercise): ExerciseDraft => {
   return {
     key: nextKey(),
     name: x.name,
+    ...(x.target ? { target: x.target } : {}),
     hold: sets.some((set) => !!set.holdSec),
     sets: sets.length
       ? sets.map((set) => ({
@@ -148,14 +155,22 @@ function programDay(typeId: string, program: WendlerProgram | null): 'main' | 'b
 }
 
 /**
- * Exercises to start a new strength session with: the last session of this
- * activity, else its template; then the 5/3/1 / BBB sets for the bench press.
+ * Exercises to start a new strength session with. A programme day (an activity
+ * with a template) follows its template, with each exercise's latest weights;
+ * other activities copy their last session ("Repeat last session" always copies
+ * that session). Then the 5/3/1 / BBB sets for the bench press.
  */
 function startingExercises(typeId: string, entries: Entry[], settings: Settings, from?: Entry | null): Exercise[] | null {
   const type = settings.activityTypes.find((t) => t.id === typeId)
   if (type && type.kind !== 'strength') return null
-  const last = from ?? latestEntry(entries, typeId)
-  let xs: Exercise[] | null = last?.kind === 'strength' && last.exercises?.length ? last.exercises : type?.template?.length ? type.template : null
+  let xs: Exercise[] | null
+  if (from) xs = from.kind === 'strength' && from.exercises?.length ? from.exercises : null
+  else if (type?.template?.length)
+    xs = programExercises(type.template, entries, typeId, exercisesOnOtherDays(settings.activityTypes, typeId))
+  else {
+    const last = latestEntry(entries, typeId)
+    xs = last?.kind === 'strength' && last.exercises?.length ? last.exercises : null
+  }
   const day = programDay(typeId, settings.wendler)
   if (day && settings.wendler) xs = applyWendler(xs ?? [], settings.wendler, day)
   return xs
@@ -273,6 +288,9 @@ function EntryFormInner({
   const kneeFactor = type ? kneeFactorOf(type) : 1
   const minutes = Number.isFinite(duration) ? duration : 0
   const volume = tonnage(exercises, loadCtx)
+  // Knee load per exercise: leg exercises carry their own factor, the rest the day's.
+  const kneeLoad =
+    strength && type ? strengthLoad({ kind: 'strength', exercises, activityTypeId: type.id, activityName: type.name }, loadCtx) : 0
   const loadLabel = strength ? formatLoad(volume, 'strength') : formatLoad(minutes * kneeFactor, 'cardio')
 
   const updateExercise = (i: number, patch: Partial<ExerciseDraft>) =>
@@ -492,6 +510,20 @@ function EntryFormInner({
                       </button>
                     </div>
 
+                    {x.target && (
+                      <p className="px-1 text-xs font-medium text-teal-800 dark:text-teal-300" data-testid="exercise-target">
+                        Target: {x.target}
+                      </p>
+                    )}
+                    {(() => {
+                      const own = x.name.trim() ? exerciseKneeFactor(x.name, loadCtx) : null
+                      return own && own.factor > 0 ? (
+                        <p className="px-1 text-xs font-medium text-amber-800 dark:text-amber-300" data-testid="exercise-knee">
+                          Counts as knee load × {own.factor}
+                        </p>
+                      ) : null
+                    })()}
+
                     <div className="flex items-center gap-1.5">
                       <span className="mr-auto text-xs text-stone-500">Move</span>
                       {(
@@ -658,9 +690,9 @@ function EntryFormInner({
                 {minutes} min × {kneeFactor} knee-load factor
               </span>
             )}
-            {strength && kneeFactor !== 1 && (
+            {strength && Math.round(kneeLoad) !== Math.round(volume) && (
               <span className="block text-xs text-stone-500" data-testid="form-load-detail">
-                Knee load {formatLoad(volume * kneeFactor, 'strength')} (× {kneeFactor})
+                Knee load {formatLoad(kneeLoad, 'strength')}
               </span>
             )}
           </div>

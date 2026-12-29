@@ -3,7 +3,7 @@
  * Exercises are grouped by normalised name, so "Bench press" and "bench presses" are one exercise.
  */
 import { bodyweightFor, exerciseSets, exerciseTonnage, normalizeExerciseName, repsEquivalent } from './load';
-import type { Entry, ExerciseSet, ISODate, LoadContext } from './types';
+import type { Entry, Exercise, ExerciseSet, ISODate, LoadContext } from './types';
 
 export interface ExerciseSummary {
   /** Normalised name used for matching. */
@@ -78,4 +78,57 @@ export function exerciseHistory(entries: Entry[], key: string, ctx?: LoadContext
     });
   }
   return out;
+}
+
+/**
+ * A new session from a programme template: the template decides the exercises,
+ * their order, targets and number of sets; the weights and reps come from the
+ * latest time each exercise was done — in a session of the same activity if
+ * there is one, else in any session. An exercise that is also on another
+ * programme day (`sharedNames`, e.g. pull-ups on Pull A and Pull B) only uses
+ * the same day, so Pull A's weighted pull-ups don't end up in Pull B.
+ * Exercises without a usable history keep the template's starting sets.
+ * Template exercises with no sets (e.g. the 5/3/1 lift) are left for the
+ * program calculator to fill.
+ */
+export function programExercises(
+  template: Exercise[],
+  entries: Entry[],
+  activityTypeId: string,
+  sharedNames: Set<string> = new Set(),
+): Exercise[] {
+  const sameDay = new Map<string, ExerciseSet[]>();
+  const anyDay = new Map<string, ExerciseSet[]>();
+  const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt ?? 0) - (b.createdAt ?? 0));
+  for (const e of sorted) {
+    if (e.kind !== 'strength') continue;
+    for (const x of e.exercises ?? []) {
+      const key = normalizeExerciseName(x.name ?? '');
+      const sets = exerciseSets(x);
+      if (!key || !sets.length) continue;
+      anyDay.set(key, sets);
+      if (e.activityTypeId === activityTypeId) sameDay.set(key, sets);
+    }
+  }
+  return template.map((t) => {
+    const planned = exerciseSets(t);
+    const key = normalizeExerciseName(t.name);
+    const last = sameDay.get(key) ?? (sharedNames.has(key) ? undefined : anyDay.get(key));
+    if (!last?.length || !planned.length) return t;
+    const sets = planned.map((_, i) => {
+      const l = last[Math.min(i, last.length - 1)];
+      return { reps: l.reps, loadKg: l.loadKg, holdSec: l.holdSec ?? null };
+    });
+    return { ...t, setDetails: sets, sets: sets.length, reps: sets[0].reps, loadKg: sets[0].loadKg, holdSec: sets[0].holdSec };
+  });
+}
+
+/** Normalised names of exercises on the templates of activities other than `activityTypeId`. */
+export function exercisesOnOtherDays(types: { id: string; template?: Exercise[] }[], activityTypeId: string): Set<string> {
+  const names = new Set<string>();
+  for (const t of types) {
+    if (t.id === activityTypeId) continue;
+    for (const x of t.template ?? []) names.add(normalizeExerciseName(x.name));
+  }
+  return names;
 }

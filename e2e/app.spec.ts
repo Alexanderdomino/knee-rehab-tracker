@@ -328,43 +328,53 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   }
 
   // Push 1: bench 5/3/1 week 2 (3s) at 1RM 135 → TM 121.5, plus the accessories from the notes
-  await page.getByRole('button', { name: 'Push 1 – 5/3/1 bench', exact: true }).click()
+  await page.getByRole('button', { name: 'Push A – 5/3/1 bench & quads', exact: true }).click()
   const banner = page.getByTestId('wendler-banner')
   await expect(banner).toContainText('3s week')
   await expect(banner).toContainText('Training max 121.5 kg')
-  await expect(page.getByTestId('exercise-row')).toHaveCount(5)
+  await expect(page.getByTestId('exercise-row')).toHaveCount(7)
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press (5/3/1)')
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Bulgarian split squat')
+  await expect(page.getByLabel('Exercise 4 name')).toHaveValue('Iso leg extension')
+  await expect(page.getByLabel('Exercise 4 set 1 seconds')).toHaveValue('45')
   expect(await kgs(1, 4)).toEqual(['85', '97.5', '110', '97.5'])
   await expect(page.getByLabel('Exercise 1 set 3 reps')).toHaveValue('3')
-  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Seated DB shoulder press')
-  expect(await kgs(2, 3)).toEqual(['26', '26', '26'])
-  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Partial rep dips')
-  await expect(page.getByLabel('Exercise 3 uses body weight')).toBeChecked()
-  await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Straight bar pushdown')
+  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Seated DB shoulder press')
+  expect(await kgs(3, 3)).toEqual(['26', '26', '26'])
+  await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Partial rep dips')
+  await expect(page.getByLabel('Exercise 5 uses body weight')).toBeChecked()
+  await expect(page.getByLabel('Exercise 7 name')).toHaveValue('Overhead triceps extension')
+  await expect(page.getByTestId('exercise-target').nth(2)).toHaveText('Target: 3 × 6–10 · 1–2 reps in reserve')
+  // Leg exercises count as knee load on a push day
+  await expect(page.getByTestId('exercise-row').nth(1).getByTestId('exercise-knee')).toHaveText('Counts as knee load × 1')
+  await expect(page.getByTestId('exercise-row').first().getByTestId('exercise-knee')).toHaveCount(0)
 
   // AMRAP: 7 reps at 110 kg → estimated 1RM
   await page.getByLabel('Exercise 1 set 3 reps').fill('7')
   await expect(page.getByTestId('wendler-e1rm')).toHaveText('Estimated 1RM from 110 kg × 7: 135.7 kg')
-  // bench 255 + 292.5 + 770 + 292.5, shoulder press 468, lat raise 252, pushdown 720 (dips: body weight not set)
-  await expect(page.getByTestId('form-load')).toHaveText('3,050 kg')
-  await expect(page.getByTestId('form-load-detail')).toHaveText('Knee load 0 kg (× 0)')
+  // bench 1,610, shoulder press 468, iso leg extension 4 × 15 × 20 = 1,200, lat raise 3 × 7 × 12 = 252,
+  // overhead extension 1,296 (split squats and dips: body weight not set)
+  await expect(page.getByTestId('form-load')).toHaveText('4,826 kg')
+  await expect(page.getByTestId('form-load-detail')).toHaveText('Knee load 1,200 kg') // only the leg extension
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(page.getByText('next 5/3/1: 5/3/1 week')).toBeVisible()
   await expect(list).toContainText('Bench press (5/3/1) 3 @ 85 kg, 3 @ 97.5 kg, 7 @ 110 kg, 3 @ 97.5 kg')
 
   // The next Push 1 is the 5/3/1 week, accessories from the last session
-  await page.getByRole('button', { name: 'Push 1 – 5/3/1 bench', exact: true }).click()
+  await page.getByRole('button', { name: 'Push A – 5/3/1 bench & quads', exact: true }).click()
   await expect(banner).toContainText('5/3/1 week')
   expect(await kgs(1, 4)).toEqual(['90', '102.5', '115', '102.5'])
   await expect(page.getByLabel('Exercise 1 set 3 reps')).toHaveValue('1')
   await page.getByRole('button', { name: 'Back' }).click()
 
   // Push 2: Boring But Big 5 × 10 at 55% of TM = 67.5 kg
-  await page.getByRole('button', { name: 'Push 2 – BBB bench', exact: true }).click()
+  await page.getByRole('button', { name: 'Push B – BBB bench & quads', exact: true }).click()
   await expect(banner).toContainText('Boring But Big')
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press (BBB)')
   expect(await kgs(1, 5)).toEqual(['67.5', '67.5', '67.5', '67.5', '67.5'])
-  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Low incline DB press')
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Leg press')
+  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Low incline DB press')
+  await expect(page.getByLabel('Exercise 7 name')).toHaveValue('Standing calf raise')
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(list.getByTestId('entry-row')).toHaveCount(2)
 
@@ -378,32 +388,69 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   await page.getByTestId('exercise-picker').selectOption({ label: 'Bench press (BBB) (2 sessions)' })
   await expect(page.getByTestId('exercise-best')).toHaveText('110 kg × 7')
 
-  // Stats: all of it is training volume, none of it is knee load
+  // Stats: everything is training volume; only the leg work is knee load
   await nav(page, 'Stats')
   await expect(page.getByTestId('breakdown-volume')).toBeVisible()
-  // Push 2: BBB 3,375 + low incline 336 + lat raise 288 + overhead extension 540 = 4,539
-  await expect(page.getByTestId('week-volume').first()).toHaveText('7,589')
-  await expect(page.getByTestId('week-strength').first()).toHaveText('0')
+  // Push B: BBB 3,375 + low incline 576 + pec fly 1,800 + lat raise 288 + pushdown 1,620 = 7,659 (leg press, calves: no weight yet)
+  await expect(page.getByTestId('week-volume').first()).toHaveText('12,485')
+  await expect(page.getByTestId('week-strength').first()).toHaveText('1,200') // knee load: Push A's leg extension
 })
 
-test('back day is prefilled from the training notes', async ({ page }) => {
+test('pull days A and B: programme templates, targets and quick-dial order', async ({ page }) => {
   await signIn(page)
-  await page.getByRole('button', { name: 'Pull – back', exact: true }).click()
-  await expect(page.getByTestId('exercise-row')).toHaveCount(6)
+  // Quick dial on Today: the programme days in training order
+  const dial = page.getByRole('button', { name: /^(Push|Pull) [AB] – / })
+  await expect(dial).toHaveText([/Push A/, /Pull A/, /Push B/, /Pull B/])
+
+  // Pull A: weighted pull-ups (vertical), wide row, rear delts, incline curls, knee raises
+  await page.getByRole('button', { name: 'Pull A – pull-ups & RDL', exact: true }).click()
+  await expect(page.getByTestId('exercise-row')).toHaveCount(7)
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Pull-ups')
   await expect(page.getByLabel('Exercise 1 uses body weight')).toBeChecked()
-  await expect(page.getByLabel('Exercise 1 set 1 reps')).toHaveValue('12')
-  await expect(page.getByLabel('Exercise 1 set 2 kg')).toHaveValue('20')
-  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Wide grip row')
-  await expect(page.getByLabel('Exercise 2 set 1 kg')).toHaveValue('72')
-  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Single-arm lat row')
-  await expect(page.getByLabel('Exercise 4 name')).toHaveValue('Incline bicep curl')
-  await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Bicep machine (seat 5)')
-  await expect(page.getByLabel('Exercise 6 name')).toHaveValue('Hanging knee raise')
-  // pull-ups 240 (body weight not set) + rows 2,160 + 2,040 + curls 280 + machine 684
-  await expect(page.getByTestId('form-load')).toHaveText('5,404 kg')
-  await expect(page.getByTestId('wendler-banner')).toHaveCount(0)
+  await expect(page.getByTestId('exercise-row').first().getByTestId('set-row')).toHaveCount(4)
+  await expect(page.getByLabel('Exercise 1 set 4 kg')).toHaveValue('20')
+  await expect(page.getByTestId('exercise-target').first()).toContainText('3 × 5–8 weighted')
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Romanian deadlift')
+  await expect(page.getByTestId('exercise-row').nth(1).getByTestId('exercise-knee')).toHaveText('Counts as knee load × 0.3')
+  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Wide grip row')
+  await expect(page.getByLabel('Exercise 4 name')).toHaveValue('Seated leg curl')
+  await expect(page.getByTestId('exercise-row').nth(3).getByTestId('exercise-knee')).toHaveText('Counts as knee load × 0.5')
+  await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Reverse fly')
+  await expect(page.getByLabel('Exercise 6 name')).toHaveValue('Incline bicep curl')
+  // pull-ups 3 × 6 × 20 = 360 (body weight not set) + row 2,160 + curls 17.5 × 24 = 420
+  await expect(page.getByTestId('form-load')).toHaveText('2,940 kg')
+  await page.getByLabel('Exercise 1 set 2 kg').fill('22.5')
   await page.getByRole('button', { name: 'Save session' }).click()
-  await expect(page.getByTestId('entry-list')).toContainText('Pull – back')
-  await expect(page.getByTestId('entry-list')).toContainText('Pull-ups 12, 6 @ 20 kg, 6 @ 20 kg') // "@ BW" appears once body weight is set
+  await expect(page.getByTestId('entry-list')).toContainText('Pull-ups 12, 6 @ 22.5 kg, 6 @ 20 kg, 6 @ 20 kg')
+
+  // Pull B: rows; its pull-ups stay body weight (not Pull A's weighted sets)
+  await page.getByRole('button', { name: 'Pull B – rows & glutes', exact: true }).click()
+  await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Single-arm lat row')
+  await expect(page.getByTestId('exercise-row').first().getByTestId('set-row')).toHaveCount(4)
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Hip thrust')
+  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Pull-ups')
+  await expect(page.getByLabel('Exercise 3 set 1 kg')).toHaveValue('0')
+  await expect(page.getByLabel('Exercise 3 set 1 reps')).toHaveValue('10')
+  await expect(page.getByLabel('Exercise 6 name')).toHaveValue('Bicep machine (seat 5)')
+  // single-arm row 4 × 10 × 68 = 2,720 + machine curl 3 × 8 × 36 = 864
+  await expect(page.getByTestId('form-load')).toHaveText('3,584 kg')
+  await page.getByRole('button', { name: 'Save session' }).click()
+  await expect(page.getByTestId('entry-list').getByTestId('entry-row')).toHaveCount(2)
+
+  // The next Pull A starts from what was done last time
+  await page.getByRole('button', { name: 'Pull A – pull-ups & RDL', exact: true }).click()
+  await expect(page.getByLabel('Exercise 1 set 2 kg')).toHaveValue('22.5')
+  await page.getByRole('button', { name: 'Back' }).click()
+
+  // Knee factors can be overridden per exercise in Settings
+  await nav(page, 'Settings')
+  const knee = page.getByTestId('knee-exercise-settings')
+  await knee.getByText(/Show \d+ exercises/).click()
+  await expect(knee).toContainText('auto × 0.3 (hip hinge / thrust)')
+  await page.getByLabel('Romanian deadlift knee-load factor').fill('0.5')
+  await page.getByTestId('save-settings').click()
+  await expect(page.getByText('Settings saved')).toBeVisible()
+  await nav(page, 'Today')
+  await page.getByRole('button', { name: 'Pull A – pull-ups & RDL', exact: true }).click()
+  await expect(page.getByTestId('exercise-row').nth(1).getByTestId('exercise-knee')).toHaveText('Counts as knee load × 0.5')
 })

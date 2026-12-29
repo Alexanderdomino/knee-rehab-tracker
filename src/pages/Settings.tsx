@@ -11,6 +11,8 @@ import {
   DEFAULT_SETTINGS as DEFAULTS,
   dailyCsv,
   defaultKneeFactor,
+  exerciseCatalog,
+  exerciseKneeFactor,
   entriesCsv,
   normalizeExerciseName,
   validateSettings,
@@ -28,7 +30,7 @@ import { signOutUser, useAuth } from '../state/auth'
 import { useData } from '../state/data'
 import { useToast } from '../state/toast'
 
-type NumKey = Exclude<keyof SettingsT, 'activityTypes' | 'typesVersion' | 'bodyweightKg' | 'bodyweightExercises' | 'wendler'>
+type NumKey = Exclude<keyof SettingsT, 'activityTypes' | 'typesVersion' | 'bodyweightKg' | 'bodyweightExercises' | 'wendler' | 'exerciseKneeFactors'>
 
 const FIELDS: { key: NumKey; label: string; hint?: string; step?: string }[] = [
   { key: 'greenMax', label: 'Green zone: pain up to', hint: 'Pain 0 to this value is green' },
@@ -65,15 +67,50 @@ function slug(name: string) {
 export function Settings() {
   const { settings, uid, series, entries, today, loading } = useData()
   if (loading) return <p className="py-10 text-center text-stone-500">Loading…</p>
-  return <SettingsForm key={JSON.stringify(settings)} initial={settings} uid={uid} onExport={(kind) => {
-    if (kind === 'daily') downloadText(`knee-tracker-daily-${today}.csv`, dailyCsv(series))
-    else downloadText(`knee-tracker-entries-${today}.csv`, entriesCsv(entries, settings))
-  }} />
+  // Every exercise logged or on a programme template, once (normalised name).
+  const exerciseNames: string[] = []
+  const seen = new Set<string>()
+  for (const name of [
+    ...exerciseCatalog(entries).map((c) => c.name),
+    ...settings.activityTypes.flatMap((t) => (t.template ?? []).map((x) => x.name)),
+  ]) {
+    const key = normalizeExerciseName(name)
+    if (key && !seen.has(key)) {
+      seen.add(key)
+      exerciseNames.push(name)
+    }
+  }
+  exerciseNames.sort((a, b) => a.localeCompare(b))
+  return (
+    <SettingsForm
+      key={JSON.stringify(settings)}
+      initial={settings}
+      uid={uid}
+      exerciseNames={exerciseNames}
+      onExport={(kind) => {
+        if (kind === 'daily') downloadText(`knee-tracker-daily-${today}.csv`, dailyCsv(series))
+        else downloadText(`knee-tracker-entries-${today}.csv`, entriesCsv(entries, settings))
+      }}
+    />
+  )
 }
 
-function SettingsForm({ initial, uid, onExport }: { initial: SettingsT; uid: string; onExport: (k: 'daily' | 'entries') => void }) {
+function SettingsForm({
+  initial,
+  uid,
+  exerciseNames,
+  onExport,
+}: {
+  initial: SettingsT
+  uid: string
+  exerciseNames: string[]
+  onExport: (k: 'daily' | 'entries') => void
+}) {
   const { user } = useAuth()
   const toast = useToast()
+  const [kneeOverrides, setKneeOverrides] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(initial.exerciseKneeFactors).map(([k, v]) => [k, String(v)])),
+  )
   const [values, setValues] = useState<Record<NumKey, string>>(
     () => Object.fromEntries(FIELDS.map((f) => [f.key, String(initial[f.key])])) as Record<NumKey, string>,
   )
@@ -118,6 +155,11 @@ function SettingsForm({ initial, uid, onExport }: { initial: SettingsT; uid: str
     activityTypes: types.map((t) => ({ ...t, name: t.name.trim() })).filter((t) => t.name),
     bodyweightKg: bodyweight.trim() === '' ? null : Number(bodyweight.replace(',', '.')),
     bodyweightExercises: bwExercises,
+    exerciseKneeFactors: Object.fromEntries(
+      Object.entries(kneeOverrides)
+        .filter(([, v]) => v.trim() !== '')
+        .map(([k, v]) => [k, Number(v.replace(',', '.'))]),
+    ),
     wendler: wendlerOn ? wendlerFromDraft() : null,
   })
 
@@ -326,6 +368,48 @@ function SettingsForm({ initial, uid, onExport }: { initial: SettingsT; uid: str
           </div>
           <p className="mt-1 text-xs text-stone-500">Matched ignoring capitals, spacing, notes in brackets and a plural “s”.</p>
         </div>
+      </section>
+
+      <section className="card space-y-2" data-testid="knee-exercise-settings">
+        <h2 className="section-title">Knee load per exercise</h2>
+        <p className="text-xs text-stone-500">
+          Leg exercises count towards the knee guidance even on push and pull days: squats, split squats, leg press and leg extensions × 1,
+          leg curls × 0.5, hip hinges and thrusts (RDL, hip thrust) × 0.3, calf raises × 0. Other exercises use their day’s factor. Enter a
+          number to override one exercise; leave it empty for the automatic value. Applies to past sessions too.
+        </p>
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-teal-700 dark:text-teal-400">
+            Show {exerciseNames.length} exercises
+          </summary>
+          <ul className="divide-y divide-stone-200 dark:divide-stone-800">
+            {exerciseNames.map((name) => {
+              const key = normalizeExerciseName(name)
+              const auto = exerciseKneeFactor(name)
+              return (
+                <li key={key} className="flex items-center gap-3 py-2">
+                  <span className="flex-1 text-sm">
+                    {name}
+                    <span className="block text-xs text-stone-500">
+                      {auto ? `auto × ${auto.factor} (${auto.label})` : 'auto: the day’s factor'}
+                    </span>
+                  </span>
+                  <input
+                    className="input w-24 text-center"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.1"
+                    min="0"
+                    max="5"
+                    aria-label={`${name} knee-load factor`}
+                    placeholder={auto ? String(auto.factor) : 'day'}
+                    value={kneeOverrides[key] ?? ''}
+                    onChange={(e) => setKneeOverrides((o) => ({ ...o, [key]: e.target.value }))}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        </details>
       </section>
 
       <section className="card space-y-2">

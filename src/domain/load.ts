@@ -95,7 +95,40 @@ export function strengthLoad(
   ctx?: LoadContext,
 ): number {
   if (entry.kind !== 'strength') return 0;
-  return strengthVolume(entry, ctx) * entryKneeFactor(entry, ctx?.activityTypes);
+  const dayFactor = entryKneeFactor(entry, ctx?.activityTypes);
+  return (entry.exercises ?? []).reduce(
+    (sum, x) => sum + exerciseTonnage(x, ctx) * (exerciseKneeFactor(x.name, ctx)?.factor ?? dayFactor),
+    0,
+  );
+}
+
+/**
+ * Built-in knee-load factors by exercise pattern (matched on the normalised
+ * name). Exercises that bend the knee under load count fully; leg curls half;
+ * hip hinges and thrusts a little; calf raises not at all. Unmatched exercises
+ * (e.g. bench press) use the day's factor.
+ */
+export const EXERCISE_KNEE_RULES: { pattern: RegExp; factor: number; label: string }[] = [
+  { pattern: /\bcalf\b|\bcalves\b/, factor: 0, label: 'calf raise' },
+  { pattern: /squat|leg press|leg extension|lunge|step up|hack|sissy|wall sit|pistol/, factor: 1, label: 'squat / leg press / extension' },
+  { pattern: /leg curl|hamstring curl|nordic/, factor: 0.5, label: 'leg curl' },
+  { pattern: /romanian|\brdl\b|deadlift|hip thrust|glute bridge|good morning|back extension|hip hinge/, factor: 0.3, label: 'hip hinge / thrust' },
+];
+
+/**
+ * Knee-load factor of one exercise, if it has its own: the user's override
+ * (Settings), else a built-in rule. null = use the day's factor.
+ */
+export function exerciseKneeFactor(
+  name: string,
+  ctx?: LoadContext,
+): { factor: number; source: 'override' | 'rule'; label?: string } | null {
+  const key = normalizeExerciseName(name ?? '');
+  if (!key) return null;
+  const override = ctx?.exerciseKneeFactors?.[key];
+  if (override != null && Number.isFinite(override) && override >= 0) return { factor: override, source: 'override' };
+  const rule = EXERCISE_KNEE_RULES.find((r) => r.pattern.test(key));
+  return rule ? { factor: rule.factor, source: 'rule', label: rule.label } : null;
 }
 
 /** Raw cardio minutes of an entry. Strength entries contribute 0. */

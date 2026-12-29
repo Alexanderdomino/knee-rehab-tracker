@@ -1,5 +1,5 @@
 import { addDays, dateRange } from './dates';
-import { cardioLoad, cardioMinutes, entryKneeFactor, exerciseTonnage } from './load';
+import { cardioLoad, cardioMinutes, entryKneeFactor, exerciseKneeFactor, exerciseTonnage } from './load';
 import type { DayLog, Entry, ISODate, LoadContext, LoadStream, Swelling } from './types';
 
 /**
@@ -132,7 +132,7 @@ export function buildDailySeries(
       for (const x of e.exercises ?? []) {
         const t = exerciseTonnage(x, ctx);
         p.strengthVolume += t;
-        p.strengthLoad += t * factor;
+        p.strengthLoad += t * (exerciseKneeFactor(x.name, ctx)?.factor ?? factor);
         const name = x.name?.trim() || 'Exercise';
         p.tonnageByExercise[name] = (p.tonnageByExercise[name] ?? 0) + t;
         p.volumeByActivity[activity] = (p.volumeByActivity[activity] ?? 0) + t;
