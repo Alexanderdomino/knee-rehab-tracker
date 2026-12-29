@@ -1,6 +1,8 @@
 /** The training programme: which day comes next, and what a new session starts with. */
 import {
   applyWendler,
+  isWendlerLift,
+  normalizeExerciseName,
   exercisesOnOtherDays,
   programExercises,
   type ActivityType,
@@ -10,7 +12,7 @@ import {
   type WendlerProgram,
 } from '../domain'
 import { latestEntry } from './entries'
-import { toExerciseDraft } from './exerciseDraft'
+import { toExerciseDraft, type ExerciseDraft } from './exerciseDraft'
 import type { Workout } from './workout'
 
 /** Which 5/3/1 day an activity is, if any. */
@@ -58,6 +60,36 @@ export function nextProgramDay(types: ActivityType[], entries: Entry[]): Activit
 export function splitName(name: string): { title: string; detail: string | null } {
   const i = name.indexOf(' – ')
   return i < 0 ? { title: name, detail: null } : { title: name.slice(0, i), detail: name.slice(i + 3) }
+}
+
+/**
+ * Exercises for continuing a saved session: what was saved is ticked, and whatever
+ * the programme day still has left (missing sets and exercises) follows unticked.
+ */
+export function continuedExercises(saved: ExerciseDraft[], type: ActivityType, entry: Entry | null, entries: Entry[], settings: Settings): ExerciseDraft[] {
+  const done = saved
+    .filter((x) => x.name.trim() || x.sets.some((s) => s.loadKg.trim()))
+    .map((x) => ({ ...x, sets: x.sets.map((s) => ({ ...s, done: true })) }))
+  if (!type.template?.length) return done
+  // Plan from earlier sessions, not from the one being continued.
+  const others = entries.filter((e) => e.id !== entry?.id)
+  const plan = (startingExercises(type.id, others, settings) ?? []).map((x) => ({ x, draft: toExerciseDraft(x) }))
+  const same = (a: string, b: string) => normalizeExerciseName(a) === normalizeExerciseName(b)
+
+  const toppedUp = done.map((x) => {
+    const planned = plan.find((p) => same(p.draft.name, x.name))
+    // Saving the 5/3/1 lift already moved the program on, so its planned sets are next week's.
+    if (!planned || (settings.wendler && isWendlerLift(planned.x, settings.wendler))) return x
+    const n = x.sets.length
+    const last = x.sets[n - 1]
+    const rest = planned.draft.sets.slice(n).map((s) => ({
+      ...s,
+      // Planned at the same weight as the last set done: use the weight actually lifted today.
+      loadKg: last && s.loadKg === planned.draft.sets[n - 1]?.loadKg ? last.loadKg : s.loadKg,
+    }))
+    return { ...x, target: x.target ?? planned.draft.target, sets: [...x.sets, ...rest] }
+  })
+  return [...toppedUp, ...plan.filter((p) => !done.some((x) => same(p.draft.name, x.name))).map((p) => p.draft)]
 }
 
 /** A live workout for today, prefilled like a new session of this activity. */

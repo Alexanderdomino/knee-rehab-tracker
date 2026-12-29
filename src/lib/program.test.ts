@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type Entry } from '../domain'
-import { newWorkout, nextProgramDay, programDays, splitName } from './program'
+import { draftsToExercises } from './exerciseDraft'
+import { exercisesToSave, progress } from './workout'
+import { continuedExercises, newWorkout, nextProgramDay, programDays, splitName } from './program'
 
 const types = DEFAULT_SETTINGS.activityTypes
 const entry = (activityTypeId: string, date: string): Entry => ({
@@ -36,5 +38,32 @@ describe('programme', () => {
     expect(w.exercises).toHaveLength(7)
     expect(w.exercises[0].sets.map((s) => s.loadKg)).toEqual(['85', '97.5', '110', '97.5'])
     expect(w.exercises.flatMap((x) => x.sets).some((s) => s.done)).toBe(false)
+  })
+
+  it('continues a partly saved day: saved sets ticked, the rest of the plan back unticked', () => {
+    const push = types.find((t) => t.id === 'push')!
+    const w = newWorkout(push, [], DEFAULT_SETTINGS, '2027-01-04', 5)
+    // Saved: all of the bench, all split squats, and one shoulder press set at a new weight
+    const saved = w.exercises.slice(0, 3).map((x, i) => (i < 2 ? x : { ...x, sets: [{ ...x.sets[0], loadKg: '28' }] }))
+    const e = { ...entry('push', '2027-01-04'), exercises: draftsToExercises(saved) }
+    // Saving moved the program to next week; the bench must not get next week's sets
+    const settings = { ...DEFAULT_SETTINGS, wendler: { ...DEFAULT_SETTINGS.wendler!, week: 3 as const } }
+    const xs = continuedExercises(saved, push, e, [e], settings)
+    expect(xs.map((x) => x.name)).toEqual(w.exercises.map((x) => x.name))
+    expect(xs[0].sets.map((s) => [s.loadKg, s.done])).toEqual([['85', true], ['97.5', true], ['110', true], ['97.5', true]])
+    expect(xs[2].sets.map((s) => [s.loadKg, !!s.done])).toEqual([['28', true], ['28', false], ['28', false]])
+    expect(xs.slice(3).flatMap((x) => x.sets).some((s) => s.done)).toBe(false)
+    // Saving straight away again changes nothing
+    const again = { ...w, exercises: xs }
+    expect(progress(again)).toEqual({ done: 8, total: 23 })
+    expect(draftsToExercises(exercisesToSave(again, 'ticked'))).toEqual(e.exercises)
+  })
+
+  it('adds nothing to activities without a programme', () => {
+    const rehab = types.find((t) => t.id === 'rehab')!
+    const saved = newWorkout(types.find((t) => t.id === 'push')!, [], DEFAULT_SETTINGS, '2027-01-04', 5).exercises.slice(0, 1)
+    const xs = continuedExercises(saved, rehab, null, [], DEFAULT_SETTINGS)
+    expect(xs).toHaveLength(1)
+    expect(xs[0].sets.every((s) => s.done)).toBe(true)
   })
 })

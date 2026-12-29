@@ -164,8 +164,8 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
   set, a rest timer from the last ticked set, and the next exercise opens when one is done. A new weight carries over to the remaining
   sets planned at the same weight. The workout is kept on the device after every change (`localStorage`), so locking the phone or
   closing the app loses nothing, and a bar above the tabs leads back to it. Nothing is written to Firestore until you finish; then
-  either the ticked sets or all of them are saved as one session. *Continue workout* does the same for a session already saved today and
-  updates it in place.
+  either the ticked sets or all of them are saved as one session. *Continue workout* reopens a session saved today:
+  saved sets are ticked, the rest of the programme day is back unticked, and finishing updates the same session.
 - **Exercises tab:** pick any exercise (grouped by name, so "Bench presses" = "Bench press") to see its best set, a heaviest-set-per-session
   chart and every session with all its sets and volume. Stats also shows weekly training volume per day and per exercise.
 - **Acute load** = 7-day rolling average daily load. **Chronic load** = 28-day rolling average. **ACWR** = acute / chronic. All of these are computed
