@@ -52,9 +52,11 @@ describe('weekly aggregation', () => {
       ], '2026-03-10'),
       settings(),
     );
-    expect(w.map((x) => x.strengthLoad)).toEqual([1500, 1800]);
+    // Knee load: the RDL counts × 0.3 (hip hinge), the leg press × 1
+    expect(w.map((x) => x.strengthLoad)).toEqual([1150, 1800]);
+    expect(w.map((x) => x.strengthVolume)).toEqual([1500, 1800]);
     expect(w.map((x) => x.cardioLoad)).toEqual([40, 0]);
-    expect(w[1].strengthWowPct).toBe(20);
+    expect(w[1].strengthWowPct).toBeCloseTo(56.52, 1);
     expect(w[1].cardioWowPct).toBe(-100);
     expect(w[0].tonnageByExercise).toEqual({ 'Leg press': 1000, RDL: 500 });
   });

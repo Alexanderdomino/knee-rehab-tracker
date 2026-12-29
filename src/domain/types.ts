@@ -137,10 +137,16 @@ export interface Settings {
   bodyweightExercises: string[];
   /** Wendler 5/3/1 program, or null when not used. */
   wendler: WendlerProgram | null;
+  /**
+   * Per-exercise knee-load factors set by the user, keyed by normalised exercise
+   * name. They override the built-in rules (squat-type 1, leg curl 0.5, hinge 0.3,
+   * calf 0) and the day's factor.
+   */
+  exerciseKneeFactors: Record<string, number>;
 }
 
 /** Settings needed to turn raw entries into load (applied at read time). */
-export type LoadContext = Partial<Pick<Settings, 'activityTypes' | 'bodyweightKg' | 'bodyweightExercises'>>;
+export type LoadContext = Partial<Pick<Settings, 'activityTypes' | 'bodyweightKg' | 'bodyweightExercises' | 'exerciseKneeFactors'>>;
 
 export type Zone = 'green' | 'amber' | 'red';
 export type Status = 'GREEN' | 'AMBER' | 'RED';

@@ -77,9 +77,9 @@ describe('programExercises', () => {
       { reps: 6, loadKg: 22.5, holdSec: null },
       { reps: 6, loadKg: 22.5, holdSec: null }, // 4th planned set repeats the last one done
     ]);
-    expect(xs[1].setDetails?.map((x) => x.loadKg)).toEqual([75, 75, 75]); // "Wide grip rows" = "Wide grip row"
+    expect(xs[2].setDetails?.map((x) => x.loadKg)).toEqual([75, 75, 75]); // "Wide grip rows" = "Wide grip row"
     expect(xs[0].target).toContain('weighted');
-    expect(xs[2]).toBe(PULL_BACK.template![2]); // never done: template sets
+    expect(xs[4]).toBe(PULL_BACK.template![4]); // reverse fly, never done: template sets
   });
 
   it('prefers the same day: Pull B gets its own body-weight pull-ups, not Pull A’s weighted ones', () => {
@@ -89,7 +89,7 @@ describe('programExercises', () => {
     });
     const shared = exercisesOnOtherDays([PULL_BACK, PULL_B], 'pull-b');
     const xs = programExercises(PULL_B.template!, [pullB, pullA('2026-12-08', 22.5)], 'pull-b', shared);
-    expect(xs[1].setDetails?.map((x) => [x.reps, x.loadKg])).toEqual([[11, 0], [11, 0], [11, 0]]);
+    expect(xs[2].setDetails?.map((x) => [x.reps, x.loadKg])).toEqual([[11, 0], [11, 0], [11, 0]]);
   });
 
   it('an exercise on two programme days never borrows the other day’s sets; a unique one uses any session', () => {
@@ -101,7 +101,7 @@ describe('programExercises', () => {
     expect(shared.has(normalizeExerciseName('Pull-ups'))).toBe(true);
     const xs = programExercises(PULL_B.template!, [oldBack, pullA('2026-12-08', 22.5)], 'pull-b', shared);
     expect(xs[0].setDetails?.map((x) => x.loadKg)).toEqual([70, 70, 70, 70]); // single-arm lat row from the old back day
-    expect(xs[1]).toBe(PULL_B.template![1]); // pull-ups: no Pull B history yet → template body-weight sets
+    expect(xs[2]).toBe(PULL_B.template![2]); // pull-ups: no Pull B history yet → template body-weight sets
   });
 
   it('leaves exercises with no planned sets (the 5/3/1 lift) for the calculator', () => {

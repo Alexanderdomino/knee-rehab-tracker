@@ -62,9 +62,10 @@ export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
  * 2 = knee factors + Kitesurfing, 3 = Rowing machine, 4 = Push / Pull / Legs days
  * and knee factors on strength activities, 5 = the two push days of the 5/3/1
  * program (see myProgram.ts), 6 = the back (pull) day, 7 = the four-day
- * push / pull programme (Push A, Pull A, Push B, Pull B).
+ * push / pull programme (Push A, Pull A, Push B, Pull B), 8 = legs added to
+ * the programme (quads on push days, hamstrings/glutes on pull days).
  */
-export const TYPES_VERSION = 7;
+export const TYPES_VERSION = 8;
 
 const matches = (re: RegExp) => (t: Pick<ActivityType, 'id' | 'name'>) => re.test(t.id) || re.test(t.name);
 const isKite = matches(/kite/i);
@@ -151,7 +152,7 @@ export function migrateActivityTypes(types: ActivityType[], fromVersion: number)
       out[i] = { ...out[i], template: PULL_BACK.template };
     }
   }
-  if (fromVersion < 7) installProgram(out);
+  if (fromVersion < 8) installProgram(out);
   return out;
 }
 
@@ -195,6 +196,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bodyweightKg: null,
   bodyweightExercises: MY_BODYWEIGHT_EXERCISES,
   wendler: MY_WENDLER,
+  exerciseKneeFactors: {},
 };
 
 /** Merge a (possibly partial / older) stored settings doc over defaults. */
@@ -225,6 +227,11 @@ export function withDefaults(partial: Partial<Settings> | undefined | null): Set
   if (merged.wendler) merged.wendler = { ...MY_WENDLER, ...merged.wendler };
   merged.typesVersion = TYPES_VERSION;
   if (!Array.isArray(merged.bodyweightExercises)) merged.bodyweightExercises = [];
+  merged.exerciseKneeFactors = Object.fromEntries(
+    Object.entries(merged.exerciseKneeFactors && typeof merged.exerciseKneeFactors === 'object' ? merged.exerciseKneeFactors : {}).filter(
+      ([, v]) => Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 5,
+    ),
+  );
   const bw = Number(merged.bodyweightKg);
   merged.bodyweightKg = merged.bodyweightKg != null && Number.isFinite(bw) && bw > 0 ? bw : null;
   return merged;
@@ -254,6 +261,9 @@ export function validateSettings(s: Settings): string[] {
     errors.push('Green days required must be a whole number 1–60.');
   if (s.activityTypes.length === 0) errors.push('Keep at least one activity type.');
   if (s.wendler) errors.push(...validateWendler(s.wendler));
+  for (const [name, f] of Object.entries(s.exerciseKneeFactors ?? {})) {
+    if (!(Number(f) >= 0 && Number(f) <= 5)) errors.push(`Knee-load factor for ${name} must be 0–5.`);
+  }
   if (s.bodyweightKg !== null && !(Number(s.bodyweightKg) >= 20 && Number(s.bodyweightKg) <= 300))
     errors.push('Body weight must be 20–300 kg (or empty).');
   for (const t of s.activityTypes) {

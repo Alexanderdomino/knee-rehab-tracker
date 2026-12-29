@@ -20,9 +20,12 @@ const ex = (name: string, sets: [reps: number, kg: number][], target?: string): 
 });
 
 /*
- * Push / pull programme (activity types v7): Push A → Pull A → Push B → Pull B,
- * four upper-body sessions a week, so every muscle is trained twice a week.
- * Legs / knee rehab are separate (knee guidance). Knee-load factor 0 throughout.
+ * Push / pull programme (activity types v8): Push A → Pull A → Push B → Pull B,
+ * four full-body sessions a week split by movement: push days = upper-body push
+ * + quads (lower-body push), pull days = upper-body pull + hamstrings/glutes
+ * (lower-body pull). Every muscle is trained twice a week. The days count as
+ * knee load × 0, but leg exercises carry their own knee factor (squat-type 1,
+ * leg curl 0.5, hinge/thrust 0.3, calf 0), so the knee guidance sees them.
  *
  * Evidence used:
  * - Volume: growth rises with weekly sets with diminishing returns; ≥10 hard
@@ -45,70 +48,93 @@ const ex = (name: string, sets: [reps: number, kg: number][], target?: string): 
  * Progression: double progression — when every set reaches the top of the rep
  * range, add the smallest weight step next time.
  *
+ * - Hamstrings: seated leg curls grew the hamstrings more than lying curls
+ *   (Maeo et al. 2021).
  * Weekly fractional sets (direct = 1, synergist = ½):
- *   chest ≈ 19 · side delts ≈ 9.5 · triceps ≈ 15 · lats/upper back ≈ 14 ·
- *   rear delts ≈ 9.5 · biceps ≈ 13 · abs 6.
+ *   chest ≈ 19 · side delts ≈ 7.5 · triceps ≈ 15 · lats/upper back ≈ 14 ·
+ *   rear delts ≈ 9.5 · biceps ≈ 13 · quads ≈ 10 · hamstrings ≈ 10.5 ·
+ *   glutes ≈ 7.5 · calves 3 · abs 3. Lateral raises are 3 sets per push day to
+ *   keep sessions around 75 minutes; add a 4th set if time allows.
  */
 
 const RIR = 'reps in reserve';
+const KNEE = 'knee pain in the green zone';
 
-/** Push A: 5/3/1 bench, shoulders, lengthened triceps. */
+/** An isometric hold exercise: sets of `sec` seconds at `kg`. */
+const hold = (name: string, sets: number, sec: number, kg: number, target: string): Exercise => ({
+  name,
+  target,
+  setDetails: Array.from({ length: sets }, () => ({ reps: 0, loadKg: kg, holdSec: sec })),
+  sets,
+  reps: 0,
+  loadKg: kg,
+  holdSec: sec,
+});
+
+/** Push A: 5/3/1 bench + quads, shoulders, lengthened triceps. */
 export const PUSH_531: ActivityType = {
   id: 'push',
-  name: 'Push A – 5/3/1 bench',
+  name: 'Push A – 5/3/1 bench & quads',
   kind: 'strength',
   kneeFactor: 0,
   template: [
     ex('Bench press (5/3/1)', [], '5/3/1 sets + back-off · stop the + set 1 rep before failure'),
+    ex('Bulgarian split squat', [[10, 0], [10, 0], [10, 0]], `3 × 8–12 per leg · 1–2 ${RIR} · ${KNEE}`),
     ex('Seated DB shoulder press', [[6, 26], [6, 26], [6, 26]], `3 × 6–10 · 1–2 ${RIR}`),
+    hold('Iso leg extension', 4, 45, 20, `4 × 30–45 s holds · ${KNEE}`),
     ex('Partial rep dips', [[12, 0], [13, 0], [12, 0]], `3 × 10–15 · bottom half · 0–1 ${RIR}`),
-    ex('Lat raise', [[7, 12], [7, 12], [7, 12], [7, 12]], `4 × 10–20 · 0–1 ${RIR}`),
+    ex('Lat raise', [[7, 12], [7, 12], [7, 12]], `3 × 10–20 · 0–1 ${RIR}`),
     ex('Overhead triceps extension', [[12, 36], [12, 36], [12, 36]], `3 × 10–15 · deep stretch · 1 ${RIR}`),
   ],
 };
 
-/** Push B: Boring But Big bench, incline, chest isolation, lateral raise, pushdown. */
+/** Push B: Boring But Big bench + leg press, incline, chest isolation, lateral raise, pushdown, calves. */
 export const PUSH_BBB: ActivityType = {
   id: 'push-bbb',
-  name: 'Push B – BBB bench',
+  name: 'Push B – BBB bench & quads',
   kind: 'strength',
   kneeFactor: 0,
   template: [
     ex('Bench press (BBB)', [], '5 × 10 at the BBB weight · smooth reps'),
+    ex('Leg press', [[12, 0], [12, 0], [12, 0]], `3 × 10–15 · 1–2 ${RIR} · pain-free depth · ${KNEE} · enter your weight`),
     ex('Low incline DB press', [[8, 24], [8, 24], [8, 24]], `3 × 8–12 · 1–2 ${RIR}`),
     ex('Pec fly', [[12, 50], [12, 50], [12, 50]], `3 × 10–15 · 1 ${RIR} · end the set when the shoulder takes over`),
-    ex('Lat raise', [[8, 12], [8, 12], [8, 12], [8, 12]], `4 × 10–20 · 0–1 ${RIR}`),
+    ex('Lat raise', [[8, 12], [8, 12], [8, 12]], `3 × 10–20 · 0–1 ${RIR}`),
     ex('Straight bar pushdown', [[15, 36], [15, 36], [15, 36]], `3 × 10–15 · 1 ${RIR}`),
+    ex('Standing calf raise', [[12, 0], [12, 0], [12, 0]], `3 × 10–15 · pause in the stretch · enter your weight`),
   ],
 };
 
-/** Pull A: weighted pull-ups (vertical), wide row, rear delts, incline curls. */
+/** Pull A: weighted pull-ups + Romanian deadlift, wide row, seated leg curl, rear delts, incline curls. */
 export const PULL_BACK: ActivityType = {
   id: 'pull',
-  name: 'Pull A – pull-ups',
+  name: 'Pull A – pull-ups & RDL',
   kind: 'strength',
   kneeFactor: 0,
   template: [
     ex('Pull-ups', [[12, 0], [6, 20], [6, 20], [6, 20]], `1 × 10–12 body weight, then 3 × 5–8 weighted · 1–2 ${RIR}`),
+    ex('Romanian deadlift', [[8, 0], [8, 0], [8, 0]], `3 × 6–10 · 1–2 ${RIR} · enter your weight`),
     ex('Wide grip row', [[10, 72], [10, 72], [10, 72]], `3 × 8–12 · 1–2 ${RIR}`),
+    ex('Seated leg curl', [[12, 0], [12, 0], [12, 0]], `3 × 10–15 · seated, for the hamstring stretch · 1 ${RIR} · enter your weight`),
     ex('Reverse fly', [[15, 0], [15, 0], [15, 0]], `3 × 12–20 · rear delts · 0–1 ${RIR} · enter your weight`),
     ex('Incline bicep curl', [[9, 17.5], [8, 17.5], [7, 17.5]], `3 × 8–12 · long stretch · 0–1 ${RIR}`),
     ex('Hanging knee raise', [[10, 0], [8, 0], [8, 0]], '3 × 10–15'),
   ],
 };
 
-/** Pull B: rows (horizontal), lighter pull-ups, rear delts, machine curls. */
+/** Pull B: rows + hip thrust, lighter pull-ups, seated leg curl, rear delts, machine curls. */
 export const PULL_B: ActivityType = {
   id: 'pull-b',
-  name: 'Pull B – rows',
+  name: 'Pull B – rows & glutes',
   kind: 'strength',
   kneeFactor: 0,
   template: [
     ex('Single-arm lat row', [[10, 68], [10, 68], [10, 68], [10, 68]], `4 × 8–12 · 1–2 ${RIR}`),
+    ex('Hip thrust', [[10, 0], [10, 0], [10, 0]], `3 × 8–12 · 1–2 ${RIR} · enter your weight`),
     ex('Pull-ups', [[10, 0], [10, 0], [10, 0]], `3 × 8–12 body weight · 1–2 ${RIR}`),
+    ex('Seated leg curl', [[12, 0], [12, 0], [12, 0]], `3 × 10–15 · seated, for the hamstring stretch · 1 ${RIR}`),
     ex('Reverse fly', [[15, 0], [15, 0], [15, 0]], `3 × 12–20 · rear delts · 0–1 ${RIR} · enter your weight`),
     ex('Bicep machine (seat 5)', [[8, 36], [8, 36], [8, 36]], `3 × 8–12 · 0–1 ${RIR}`),
-    ex('Hanging knee raise', [[10, 0], [8, 0], [8, 0]], '3 × 10–15'),
   ],
 };
 
@@ -116,7 +142,10 @@ export const PULL_B: ActivityType = {
 export const PROGRAM_DAYS: ActivityType[] = [PUSH_531, PULL_BACK, PUSH_BBB, PULL_B];
 
 /** Earlier default names of the programme days; a day still carrying one is renamed. */
-export const OLD_PROGRAM_NAMES = ['Push day', 'Pull day', 'Push 1 – 5/3/1 bench', 'Push 2 – BBB bench', 'Pull – back'];
+export const OLD_PROGRAM_NAMES = [
+  'Push day', 'Pull day', 'Push 1 – 5/3/1 bench', 'Push 2 – BBB bench', 'Pull – back',
+  'Push A – 5/3/1 bench', 'Pull A – pull-ups', 'Push B – BBB bench', 'Pull B – rows',
+];
 
 /**
  * Bench 5/3/1 from the notes: cycles at 1RM 127.5 → 130 → 132.5 → 135 (+2.5 kg
@@ -143,6 +172,7 @@ export const MY_WENDLER: WendlerProgram = {
 export const BODYWEIGHT_EXERCISES_BY_VERSION: Record<number, string[]> = {
   5: ['Partial rep dips'],
   6: ['Pull-ups'],
+  8: ['Bulgarian split squat'],
 };
 
 export const MY_BODYWEIGHT_EXERCISES = Object.values(BODYWEIGHT_EXERCISES_BY_VERSION).flat();

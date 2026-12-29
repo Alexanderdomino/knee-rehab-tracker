@@ -126,26 +126,33 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
   the week can be set back (e.g. after being ill). The owner's program (two push days, bench 1RM 135 kg, next week = 3s) is the
   default and is added once to an existing settings doc — see `src/domain/myProgram.ts`, which also holds the back day
   (*Pull – back*: pull-ups, wide grip row, single-arm lat row, incline bicep curl, bicep machine, hanging knee raise).
-- **Push / pull programme (quick dial on Today):** *Push A – 5/3/1 bench → Pull A – pull-ups → Push B – BBB bench → Pull B – rows*,
-  four upper-body sessions a week so every muscle is trained twice. Each day's template sets the exercises, order, number of sets and a
-  **target** shown under each exercise (e.g. "3 × 8–12 · 1–2 reps in reserve"); weights and reps come from the last time you did each
-  exercise (same day first; an exercise on two days, like pull-ups, only uses its own day), so you just try to beat last time. Progress
-  with double progression: when every set hits the top of the rep range, add the smallest weight step.
+- **Push / pull programme (quick dial on Today):** *Push A – 5/3/1 bench & quads → Pull A – pull-ups & RDL → Push B – BBB bench &
+  quads → Pull B – rows & glutes*, four sessions a week split by movement: push days are upper-body push + lower-body push (quads),
+  pull days upper-body pull + lower-body pull (hamstrings, glutes), so every muscle is trained twice. Each day's template sets the
+  exercises, order, number of sets and a **target** shown under each exercise (e.g. "3 × 8–12 · 1–2 reps in reserve"); weights and
+  reps come from the last time you did each exercise (same day first; an exercise on two days, like pull-ups, only uses its own day),
+  so you just try to beat last time. Progress with double progression: when every set hits the top of the rep range, add the
+  smallest weight step.
 
   | Day | Exercises (sets × reps) |
   | --- | --- |
-  | Push A | Bench 5/3/1 + back-off · seated DB shoulder press 3 × 6–10 · partial (bottom-half) dips 3 × 10–15 · lat raise 4 × 10–20 · overhead triceps extension 3 × 10–15 |
-  | Pull A | Pull-ups 1 × 10–12 BW + 3 × 5–8 weighted · wide grip row 3 × 8–12 · reverse fly 3 × 12–20 · incline bicep curl 3 × 8–12 · hanging knee raise 3 × 10–15 |
-  | Push B | Bench BBB 5 × 10 · low incline DB press 3 × 8–12 · pec fly 3 × 10–15 · lat raise 4 × 10–20 · straight bar pushdown 3 × 10–15 |
-  | Pull B | Single-arm lat row 4 × 8–12 · pull-ups 3 × 8–12 BW · reverse fly 3 × 12–20 · bicep machine 3 × 8–12 · hanging knee raise 3 × 10–15 |
+  | Push A | Bench 5/3/1 + back-off · Bulgarian split squat 3 × 8–12 · seated DB shoulder press 3 × 6–10 · iso leg extension 4 × 30–45 s · partial (bottom-half) dips 3 × 10–15 · lat raise 3 × 10–20 · overhead triceps extension 3 × 10–15 |
+  | Pull A | Pull-ups 1 × 10–12 BW + 3 × 5–8 weighted · Romanian deadlift 3 × 6–10 · wide grip row 3 × 8–12 · seated leg curl 3 × 10–15 · reverse fly 3 × 12–20 · incline bicep curl 3 × 8–12 · hanging knee raise 3 × 10–15 |
+  | Push B | Bench BBB 5 × 10 · leg press 3 × 10–15 · low incline DB press 3 × 8–12 · pec fly 3 × 10–15 · lat raise 3 × 10–20 · straight bar pushdown 3 × 10–15 · standing calf raise 3 × 10–15 |
+  | Pull B | Single-arm lat row 4 × 8–12 · hip thrust 3 × 8–12 · pull-ups 3 × 8–12 BW · seated leg curl 3 × 10–15 · reverse fly 3 × 12–20 · bicep machine 3 × 8–12 |
 
-  Weekly fractional sets (direct 1, synergist ½): chest ≈ 19, side delts ≈ 9.5, triceps ≈ 15, lats/upper back ≈ 14, rear delts ≈ 9.5,
-  biceps ≈ 13, abs 6. Why: weekly volume drives growth with diminishing returns, ≥ 10 hard sets per muscle per week beating fewer
-  (Schoenfeld et al. 2017; Pelland et al. 2024, which also supports counting indirect sets as half); training a muscle twice a week
-  beats once (Schoenfeld et al. 2016) and mostly serves to spread the volume (Schoenfeld et al. 2019); sets 0–3 reps from failure grow
-  about as well as sets to failure with less fatigue (Refalo et al. 2023); ~6–30 reps all work close to failure (Schoenfeld et al. 2017);
-  exercises that load the muscle long — overhead extensions (≈ 1.5× the triceps growth of pushdowns, Maeo et al. 2023), incline curls,
+  Weekly fractional sets (direct 1, synergist ½): chest ≈ 19, side delts ≈ 7.5, triceps ≈ 15, lats/upper back ≈ 14, rear delts ≈ 9.5,
+  biceps ≈ 13, quads ≈ 10, hamstrings ≈ 10.5, glutes ≈ 7.5, calves 3, abs 3. Why: weekly volume drives growth with diminishing
+  returns, ≥ 10 hard sets per muscle per week beating fewer (Schoenfeld et al. 2017; Pelland et al. 2024, which also supports
+  counting indirect sets as half); training a muscle twice a week beats once (Schoenfeld et al. 2016) and mostly serves to spread the
+  volume (Schoenfeld et al. 2019); sets 0–3 reps from failure grow about as well as sets to failure with less fatigue (Refalo et al.
+  2023); ~6–30 reps all work close to failure (Schoenfeld et al. 2017); exercises that load the muscle long — overhead extensions
+  (≈ 1.5× the triceps growth of pushdowns, Maeo et al. 2023), seated rather than lying leg curls (Maeo et al. 2021), incline curls,
   bottom-half partials (Pedrosa et al. 2022; Wolf et al. 2023) — are favoured; rest 2–3 min on compounds (Schoenfeld et al. 2016).
+- **Knee load per exercise:** leg work counts towards the knee guidance even on push and pull days. Built-in factors: squats,
+  split squats, leg press, leg extensions × 1; leg curls × 0.5; hip hinges and thrusts (RDL, hip thrust) × 0.3; calf raises × 0;
+  other exercises use their day's factor (0 for the programme days). Override any exercise in **Settings → Knee load per exercise**;
+  the form shows "Counts as knee load × …" under each leg exercise.
 - **Templates:** an activity can carry a template of exercises (with targets). A day with a template follows it; other activities start
   from their last session.
 - **Exercises tab:** pick any exercise (grouped by name, so "Bench presses" = "Bench press") to see its best set, a heaviest-set-per-session

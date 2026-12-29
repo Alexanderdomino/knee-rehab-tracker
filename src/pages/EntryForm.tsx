@@ -13,8 +13,10 @@ import {
   isWendlerLift,
   kneeFactorOf,
   normalizeExerciseName,
+  exerciseKneeFactor,
   exercisesOnOtherDays,
   programExercises,
+  strengthLoad,
   tonnage,
   trainingMax,
   WEEK_LABEL,
@@ -286,6 +288,9 @@ function EntryFormInner({
   const kneeFactor = type ? kneeFactorOf(type) : 1
   const minutes = Number.isFinite(duration) ? duration : 0
   const volume = tonnage(exercises, loadCtx)
+  // Knee load per exercise: leg exercises carry their own factor, the rest the day's.
+  const kneeLoad =
+    strength && type ? strengthLoad({ kind: 'strength', exercises, activityTypeId: type.id, activityName: type.name }, loadCtx) : 0
   const loadLabel = strength ? formatLoad(volume, 'strength') : formatLoad(minutes * kneeFactor, 'cardio')
 
   const updateExercise = (i: number, patch: Partial<ExerciseDraft>) =>
@@ -510,6 +515,14 @@ function EntryFormInner({
                         Target: {x.target}
                       </p>
                     )}
+                    {(() => {
+                      const own = x.name.trim() ? exerciseKneeFactor(x.name, loadCtx) : null
+                      return own && own.factor > 0 ? (
+                        <p className="px-1 text-xs font-medium text-amber-800 dark:text-amber-300" data-testid="exercise-knee">
+                          Counts as knee load × {own.factor}
+                        </p>
+                      ) : null
+                    })()}
 
                     <div className="flex items-center gap-1.5">
                       <span className="mr-auto text-xs text-stone-500">Move</span>
@@ -677,9 +690,9 @@ function EntryFormInner({
                 {minutes} min × {kneeFactor} knee-load factor
               </span>
             )}
-            {strength && kneeFactor !== 1 && (
+            {strength && Math.round(kneeLoad) !== Math.round(volume) && (
               <span className="block text-xs text-stone-500" data-testid="form-load-detail">
-                Knee load {formatLoad(volume * kneeFactor, 'strength')} (× {kneeFactor})
+                Knee load {formatLoad(kneeLoad, 'strength')}
               </span>
             )}
           </div>

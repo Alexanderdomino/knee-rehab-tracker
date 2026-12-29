@@ -4,6 +4,7 @@ import {
   cardioLoad,
   cardioMinutes,
   entryKneeFactor,
+  exerciseKneeFactor,
   exerciseSets,
   exerciseTonnage,
   formatLoad,
@@ -106,6 +107,41 @@ describe('stream loads', () => {
     const exercises = [{ name: 'Squat', sets: 3, reps: 10, loadKg: 40 }];
     expect(strengthVolume({ kind: 'strength', exercises })).toBe(1200);
     expect(strengthVolume({ kind: 'cardio', exercises })).toBe(0);
+  });
+
+  it('leg exercises carry their own knee factor, overriding the day (e.g. squats on a push day)', () => {
+    const push = { kind: 'strength' as const, activityTypeId: 'push', activityName: 'Push A' };
+    const entry = {
+      ...push,
+      exercises: [
+        { name: 'Bench press (5/3/1)', sets: 1, reps: 10, loadKg: 100 }, // day factor 0
+        { name: 'Bulgarian split squats', sets: 1, reps: 10, loadKg: 20 }, // squat rule 1
+        { name: 'Standing calf raise', sets: 1, reps: 10, loadKg: 50 }, // calf 0
+      ],
+    };
+    expect(strengthVolume(entry)).toBe(1000 + 200 + 500);
+    expect(strengthLoad(entry)).toBe(200);
+    const pull = {
+      kind: 'strength' as const, activityTypeId: 'pull', activityName: 'Pull A',
+      exercises: [
+        { name: 'Romanian deadlift', sets: 1, reps: 10, loadKg: 100 }, // hinge 0.3
+        { name: 'Seated leg curl', sets: 1, reps: 10, loadKg: 40 }, // leg curl 0.5
+        { name: 'Pull-ups', sets: 1, reps: 10, loadKg: 20 }, // day factor 0
+      ],
+    };
+    expect(strengthLoad(pull)).toBeCloseTo(300 + 200);
+    // A user override wins over the rule
+    expect(strengthLoad(pull, { exerciseKneeFactors: { 'romanian deadlift': 0 } })).toBeCloseTo(200);
+  });
+
+  it('exerciseKneeFactor reports rule, override or none', () => {
+    expect(exerciseKneeFactor('Iso leg extension')).toMatchObject({ factor: 1, source: 'rule' });
+    expect(exerciseKneeFactor('Leg press')).toMatchObject({ factor: 1 });
+    expect(exerciseKneeFactor('Hip thrust')).toMatchObject({ factor: 0.3 });
+    expect(exerciseKneeFactor('Lying leg curl')).toMatchObject({ factor: 0.5 });
+    expect(exerciseKneeFactor('Seated calf raise')).toMatchObject({ factor: 0 });
+    expect(exerciseKneeFactor('Bench press')).toBeNull();
+    expect(exerciseKneeFactor('Leg press', { exerciseKneeFactors: { 'leg press': 0.7 } })).toEqual({ factor: 0.7, source: 'override' });
   });
 
   it('knee strength load is volume × the activity knee factor', () => {
