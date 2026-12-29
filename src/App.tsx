@@ -4,12 +4,14 @@ import { Layout } from './components/Layout'
 import { DayDetail } from './pages/DayDetail'
 import { EntryForm } from './pages/EntryForm'
 import { History } from './pages/History'
+import { LiveWorkout } from './pages/LiveWorkout'
 import { Login } from './pages/Login'
 import { Settings } from './pages/Settings'
 import { Today } from './pages/Today'
 import { AuthProvider, useAuth } from './state/auth'
 import { DataProvider, useData } from './state/data'
 import { ToastProvider } from './state/toast'
+import { WorkoutProvider } from './state/workout'
 
 // Charts (Recharts) are the heaviest dependency: load them only on the Stats tab.
 const Stats = lazy(() => import('./pages/Stats').then((m) => ({ default: m.Stats })))
@@ -32,33 +34,36 @@ function Gate() {
   return (
     <DataProvider key={user.uid}>
       <ErrorBanner />
-      <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<Today />} />
-          <Route path="history" element={<History />} />
-          <Route path="day/:date" element={<DayDetail />} />
-          <Route path="entry/new" element={<EntryForm />} />
-          <Route path="entry/:id" element={<EntryForm />} />
-          <Route
-            path="stats"
-            element={
-              <Suspense fallback={<p className="py-10 text-center text-stone-500">Loading charts…</p>}>
-                <Stats />
-              </Suspense>
-            }
-          />
-          <Route
-            path="exercises"
-            element={
-              <Suspense fallback={<p className="py-10 text-center text-stone-500">Loading…</p>}>
-                <Exercises />
-              </Suspense>
-            }
-          />
-          <Route path="settings" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
+      <WorkoutProvider>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Today />} />
+            <Route path="history" element={<History />} />
+            <Route path="day/:date" element={<DayDetail />} />
+            <Route path="workout" element={<LiveWorkout />} />
+            <Route path="entry/new" element={<EntryForm />} />
+            <Route path="entry/:id" element={<EntryForm />} />
+            <Route
+              path="stats"
+              element={
+                <Suspense fallback={<p className="py-10 text-center text-stone-500">Loading charts…</p>}>
+                  <Stats />
+                </Suspense>
+              }
+            />
+            <Route
+              path="exercises"
+              element={
+                <Suspense fallback={<p className="py-10 text-center text-stone-500">Loading…</p>}>
+                  <Exercises />
+                </Suspense>
+              }
+            />
+            <Route path="settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </WorkoutProvider>
     </DataProvider>
   )
 }

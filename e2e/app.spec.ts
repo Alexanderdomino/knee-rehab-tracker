@@ -454,3 +454,73 @@ test('pull days A and B: programme templates, targets and quick-dial order', asy
   await page.getByRole('button', { name: 'Pull A – pull-ups & RDL', exact: true }).click()
   await expect(page.getByTestId('exercise-row').nth(1).getByTestId('exercise-knee')).toHaveText('Counts as knee load × 0.5')
 })
+
+test('live workout: tick sets off, leave and come back, save once at the end', async ({ page }) => {
+  await signIn(page)
+  const list = page.getByTestId('entry-list')
+  await page.getByRole('button', { name: 'Push A – 5/3/1 bench & quads', exact: true }).click()
+  await page.getByRole('button', { name: 'Start workout' }).click()
+  await expect(page.getByRole('heading', { name: 'Push A – 5/3/1 bench & quads' })).toBeVisible()
+  await expect(page.getByTestId('live-exercise')).toHaveCount(7)
+
+  // Only the exercise you're on is open. Finishing it opens the next one.
+  await expect(page.getByTestId('live-set')).toHaveCount(4)
+  await page.getByLabel('Bench press (5/3/1) set 3 reps').fill('6')
+  for (const n of [1, 2, 3, 4]) await page.getByRole('button', { name: `Bench press (5/3/1) set ${n} done` }).click()
+  await expect(page.getByRole('button', { name: 'Finish (4/23)' })).toBeVisible()
+  await expect(page.getByTestId('rest-timer')).toHaveText(/^0:\d\d$/)
+
+  // A new weight is typed once and carries over to the remaining sets
+  await page.getByLabel('Bulgarian split squat set 1 kg').fill('10')
+  await page.getByRole('button', { name: 'Bulgarian split squat set 1 done' }).click()
+  await expect(page.getByLabel('Bulgarian split squat set 3 kg')).toHaveValue('10')
+
+  // Nothing is saved yet, and the workout survives leaving the page and reloading the app
+  await nav(page, 'Today')
+  await expect(list).toHaveCount(0)
+  await page.reload()
+  const bar = page.getByTestId('workout-bar')
+  await expect(bar).toContainText('5/23 sets')
+  await nav(page, 'History')
+  await bar.click()
+  await expect(page.getByLabel('Bulgarian split squat set 2 kg')).toHaveValue('10')
+
+  // Finish: only the ticked sets, and the 5/3/1 program moves on
+  await page.getByRole('button', { name: 'Finish (5/23)' }).click()
+  await page.getByRole('radio', { name: 'Pain during 1', exact: true }).click()
+  await page.getByRole('button', { name: 'Save the 5 ticked sets' }).click()
+  await expect(page.getByText('next 5/3/1: 5/3/1 week')).toBeVisible()
+  await expect(list.getByTestId('entry-row')).toHaveCount(1)
+  await expect(list).toContainText('3 @ 85 kg, 3 @ 97.5 kg, 6 @ 110 kg, 3 @ 97.5 kg, Bulgarian split squat 1×10 @ 10 kg')
+  await expect(list).not.toContainText('Lat raise')
+  await expect(list).toContainText('pain 1')
+  await expect(bar).toHaveCount(0)
+})
+
+test('live workout: continue a session already saved today, and discard', async ({ page }) => {
+  await signIn(page)
+  const list = page.getByTestId('entry-list')
+  await page.getByRole('button', { name: 'Pull B – rows & glutes', exact: true }).click()
+  await page.getByRole('button', { name: 'Save session' }).click()
+
+  await list.getByTestId('entry-row').click()
+  await page.getByRole('button', { name: 'Continue workout' }).click()
+  await page.getByLabel('Single-arm lat row set 1 kg').fill('70')
+  await page.getByRole('button', { name: 'Single-arm lat row set 1 done' }).click()
+  await page.getByRole('button', { name: /^Finish/ }).click()
+  await expect(page.getByText('removes the others from the session you already logged')).toBeVisible()
+  await page.getByRole('button', { name: 'Save all 19 sets' }).click()
+  // Updated in place, not logged twice
+  await expect(list.getByTestId('entry-row')).toHaveCount(1)
+  await expect(list).toContainText('Single-arm lat row 4×10 @ 70 kg')
+  await expect(list).toContainText('Bicep machine')
+
+  // Discarding keeps the saved session
+  await list.getByTestId('entry-row').click()
+  await page.getByRole('button', { name: 'Continue workout' }).click()
+  await page.getByLabel('Single-arm lat row set 1 kg').fill('99')
+  page.once('dialog', (d) => d.accept())
+  await page.getByRole('button', { name: 'Discard' }).click()
+  await expect(list).toContainText('4×10 @ 70 kg')
+  await expect(page.getByTestId('workout-bar')).toHaveCount(0)
+})
