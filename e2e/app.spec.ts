@@ -388,9 +388,10 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   await expect(banner).toContainText('Boring But Big')
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press (BBB)')
   expect(await kgs(1, 5)).toEqual(['67.5', '67.5', '67.5', '67.5', '67.5'])
-  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Leg press')
-  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Low incline DB press')
-  await expect(page.getByLabel('Exercise 7 name')).toHaveValue('Standing calf raise')
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Iso leg extension')
+  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Leg press')
+  await expect(page.getByLabel('Exercise 4 name')).toHaveValue('Low incline DB press')
+  await expect(page.getByLabel('Exercise 8 name')).toHaveValue('Standing calf raise')
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(list.getByTestId('entry-row')).toHaveCount(2)
 
@@ -407,9 +408,9 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   // Stats: everything is training volume; only the leg work is knee load
   await nav(page, 'Stats')
   await expect(page.getByTestId('breakdown-volume')).toBeVisible()
-  // Push B: BBB 3,375 + low incline 576 + pec fly 1,800 + lat raise 288 + pushdown 1,620 = 7,659 (leg press, calves: no weight yet)
-  await expect(page.getByTestId('week-volume').first()).toHaveText('12,485')
-  await expect(page.getByTestId('week-strength').first()).toHaveText('1,200') // knee load: Push A's leg extension
+  // Push B: BBB 3,375 + iso leg extension 1,200 + low incline 576 + pec fly 1,800 + lat raise 288 + pushdown 1,620 = 8,859 (leg press, calves: no weight yet)
+  await expect(page.getByTestId('week-volume').first()).toHaveText('13,685')
+  await expect(page.getByTestId('week-strength').first()).toHaveText('2,400') // knee load: the leg extension on both push days
 })
 
 test('pull days A and B: programme templates, targets and quick-dial order', async ({ page }) => {

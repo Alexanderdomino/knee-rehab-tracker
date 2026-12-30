@@ -52,7 +52,7 @@ const ex = (name: string, sets: [reps: number, kg: number][], target?: string): 
  *   (Maeo et al. 2021).
  * Weekly fractional sets (direct = 1, synergist = ½):
  *   chest ≈ 19 · side delts ≈ 7.5 · triceps ≈ 15 · lats/upper back ≈ 14 ·
- *   rear delts ≈ 9.5 · biceps ≈ 13 · quads ≈ 10 · hamstrings ≈ 10.5 ·
+ *   rear delts ≈ 9.5 · biceps ≈ 13 · quads ≈ 14 (8 of them isometric) · hamstrings ≈ 10.5 ·
  *   glutes ≈ 7.5 · calves 3 · abs 3. Lateral raises are 3 sets per push day to
  *   keep sessions around 75 minutes; add a 4th set if time allows.
  */
@@ -71,6 +71,9 @@ const hold = (name: string, sets: number, sec: number, kg: number, target: strin
   holdSec: sec,
 });
 
+/** Heavy isometrics for the quad tendon, on both push days. */
+export const ISO_LEG_EXTENSION = hold('Iso leg extension', 4, 45, 20, `4 × 30–45 s holds · ${KNEE}`);
+
 /** Push A: 5/3/1 bench + quads, shoulders, lengthened triceps. */
 export const PUSH_531: ActivityType = {
   id: 'push',
@@ -81,14 +84,14 @@ export const PUSH_531: ActivityType = {
     ex('Bench press (5/3/1)', [], '5/3/1 sets + back-off · stop the + set 1 rep before failure'),
     ex('Bulgarian split squat', [[10, 0], [10, 0], [10, 0]], `3 × 8–12 per leg · 1–2 ${RIR} · ${KNEE}`),
     ex('Seated DB shoulder press', [[6, 26], [6, 26], [6, 26]], `3 × 6–10 · 1–2 ${RIR}`),
-    hold('Iso leg extension', 4, 45, 20, `4 × 30–45 s holds · ${KNEE}`),
+    ISO_LEG_EXTENSION,
     ex('Partial rep dips', [[12, 0], [13, 0], [12, 0]], `3 × 10–15 · bottom half · 0–1 ${RIR}`),
     ex('Lat raise', [[7, 12], [7, 12], [7, 12]], `3 × 10–20 · 0–1 ${RIR}`),
     ex('Overhead triceps extension', [[12, 36], [12, 36], [12, 36]], `3 × 10–15 · deep stretch · 1 ${RIR}`),
   ],
 };
 
-/** Push B: Boring But Big bench + leg press, incline, chest isolation, lateral raise, pushdown, calves. */
+/** Push B: Boring But Big bench + isometric leg extension, leg press, incline, chest isolation, lateral raise, pushdown, calves. */
 export const PUSH_BBB: ActivityType = {
   id: 'push-bbb',
   name: 'Push B – BBB bench & quads',
@@ -96,6 +99,7 @@ export const PUSH_BBB: ActivityType = {
   kneeFactor: 0,
   template: [
     ex('Bench press (BBB)', [], '5 × 10 at the BBB weight · smooth reps'),
+    ISO_LEG_EXTENSION,
     ex('Leg press', [[12, 0], [12, 0], [12, 0]], `3 × 10–15 · 1–2 ${RIR} · pain-free depth · ${KNEE} · enter your weight`),
     ex('Low incline DB press', [[8, 24], [8, 24], [8, 24]], `3 × 8–12 · 1–2 ${RIR}`),
     ex('Pec fly', [[12, 50], [12, 50], [12, 50]], `3 × 10–15 · 1 ${RIR} · end the set when the shoulder takes over`),

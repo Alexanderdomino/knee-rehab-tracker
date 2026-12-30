@@ -131,12 +131,25 @@ describe('withDefaults migration of stored settings', () => {
       'Bench press (5/3/1)', 'Bulgarian split squat', 'Seated DB shoulder press', 'Iso leg extension', 'Partial rep dips', 'Lat raise',
       'Overhead triceps extension',
     ]);
-    expect(byId('push-bbb').template?.[2]).toMatchObject({ name: 'Low incline DB press', target: '3 × 8–12 · 1–2 reps in reserve' });
+    expect(byId('push-bbb').template?.[3]).toMatchObject({ name: 'Low incline DB press', target: '3 × 8–12 · 1–2 reps in reserve' });
     expect(byId('push').template?.[3].setDetails?.[0]).toEqual({ reps: 0, loadKg: 20, holdSec: 45 });
     expect(s.wendler).toMatchObject({ lift: 'Bench press', oneRepMax: 135, week: 2, mainActivityId: 'push', bbbActivityId: 'push-bbb' });
     expect(s.bodyweightExercises).toContain('Partial rep dips');
     const v8 = [v4[0]];
     expect(withDefaults({ activityTypes: v8, typesVersion: 8 }).activityTypes).toEqual(v8);
+  });
+
+  it('a list saved at version 8 gets the isometrics on Push B once, and keeps the rest', () => {
+    const v8 = DEFAULT_ACTIVITY_TYPES.map((t) =>
+      t.id === 'push-bbb' ? { ...t, name: 'My push', template: t.template!.filter((x) => x.name !== 'Iso leg extension') } : t,
+    );
+    const s = withDefaults({ activityTypes: v8, typesVersion: 8 });
+    const day = s.activityTypes.find((t) => t.id === 'push-bbb')!;
+    expect(day.name).toBe('My push');
+    expect(day.template?.slice(0, 3).map((x) => x.name)).toEqual(['Bench press (BBB)', 'Iso leg extension', 'Leg press']);
+    expect(day.template).toHaveLength(8);
+    expect(s.activityTypes.filter((t) => t.id !== 'push-bbb')).toEqual(v8.filter((t) => t.id !== 'push-bbb'));
+    expect(withDefaults({ activityTypes: s.activityTypes, typesVersion: 8 }).activityTypes).toEqual(s.activityTypes);
   });
 
   it('a list saved at version 5 gets the back day (template) and Pull-ups as a bodyweight exercise', () => {

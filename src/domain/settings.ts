@@ -7,6 +7,7 @@ import {
   PULL_B,
   PULL_BACK,
   PUSH_531,
+  ISO_LEG_EXTENSION,
   PUSH_BBB,
 } from './myProgram';
 import type { ActivityType, Settings, Zone } from './types';
@@ -63,9 +64,10 @@ export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
  * and knee factors on strength activities, 5 = the two push days of the 5/3/1
  * program (see myProgram.ts), 6 = the back (pull) day, 7 = the four-day
  * push / pull programme (Push A, Pull A, Push B, Pull B), 8 = legs added to
- * the programme (quads on push days, hamstrings/glutes on pull days).
+ * the programme (quads on push days, hamstrings/glutes on pull days),
+ * 9 = isometric leg extensions on Push B too.
  */
-export const TYPES_VERSION = 8;
+export const TYPES_VERSION = 9;
 
 const matches = (re: RegExp) => (t: Pick<ActivityType, 'id' | 'name'>) => re.test(t.id) || re.test(t.name);
 const isKite = matches(/kite/i);
@@ -153,7 +155,16 @@ export function migrateActivityTypes(types: ActivityType[], fromVersion: number)
     }
   }
   if (fromVersion < 8) installProgram(out);
+  else if (fromVersion < 9) addIsometrics(out);
   return out;
+}
+
+/** Add the isometric leg extension to Push B, right after the bench, unless it is already there. */
+function addIsometrics(out: ActivityType[]) {
+  const i = out.findIndex((t) => t.id === PUSH_BBB.id);
+  const template = out[i]?.template;
+  if (!template?.length || template.some((x) => /iso.*leg ext/i.test(x.name))) return;
+  out[i] = { ...out[i], template: [template[0], ISO_LEG_EXTENSION, ...template.slice(1)] };
 }
 
 /**

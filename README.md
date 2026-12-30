@@ -138,11 +138,11 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
   | --- | --- |
   | Push A | Bench 5/3/1 + back-off · Bulgarian split squat 3 × 8–12 · seated DB shoulder press 3 × 6–10 · iso leg extension 4 × 30–45 s · partial (bottom-half) dips 3 × 10–15 · lat raise 3 × 10–20 · overhead triceps extension 3 × 10–15 |
   | Pull A | Pull-ups 1 × 10–12 BW + 3 × 5–8 weighted · Romanian deadlift 3 × 6–10 · wide grip row 3 × 8–12 · seated leg curl 3 × 10–15 · reverse fly 3 × 12–20 · incline bicep curl 3 × 8–12 · hanging knee raise 3 × 10–15 |
-  | Push B | Bench BBB 5 × 10 · leg press 3 × 10–15 · low incline DB press 3 × 8–12 · pec fly 3 × 10–15 · lat raise 3 × 10–20 · straight bar pushdown 3 × 10–15 · standing calf raise 3 × 10–15 |
+  | Push B | Bench BBB 5 × 10 · iso leg extension 4 × 30–45 s · leg press 3 × 10–15 · low incline DB press 3 × 8–12 · pec fly 3 × 10–15 · lat raise 3 × 10–20 · straight bar pushdown 3 × 10–15 · standing calf raise 3 × 10–15 |
   | Pull B | Single-arm lat row 4 × 8–12 · hip thrust 3 × 8–12 · pull-ups 3 × 8–12 BW · seated leg curl 3 × 10–15 · reverse fly 3 × 12–20 · bicep machine 3 × 8–12 |
 
   Weekly fractional sets (direct 1, synergist ½): chest ≈ 19, side delts ≈ 7.5, triceps ≈ 15, lats/upper back ≈ 14, rear delts ≈ 9.5,
-  biceps ≈ 13, quads ≈ 10, hamstrings ≈ 10.5, glutes ≈ 7.5, calves 3, abs 3. Why: weekly volume drives growth with diminishing
+  biceps ≈ 13, quads ≈ 14 (8 isometric), hamstrings ≈ 10.5, glutes ≈ 7.5, calves 3, abs 3. Why: weekly volume drives growth with diminishing
   returns, ≥ 10 hard sets per muscle per week beating fewer (Schoenfeld et al. 2017; Pelland et al. 2024, which also supports
   counting indirect sets as half); training a muscle twice a week beats once (Schoenfeld et al. 2016) and mostly serves to spread the
   volume (Schoenfeld et al. 2019); sets 0–3 reps from failure grow about as well as sets to failure with less fatigue (Refalo et al.

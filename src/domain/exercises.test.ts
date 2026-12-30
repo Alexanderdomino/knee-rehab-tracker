@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exerciseCatalog, exerciseHistory, exercisesOnOtherDays, programExercises } from './exercises';
+import { ISO_LEG_EXTENSION, PROGRAM_DAYS, PUSH_BBB } from './myProgram';
 import { normalizeExerciseName } from './load';
 import { PULL_B, PULL_BACK } from './myProgram';
 import { loadEntry, strengthEntry } from './testUtils';
@@ -107,5 +108,16 @@ describe('programExercises', () => {
   it('leaves exercises with no planned sets (the 5/3/1 lift) for the calculator', () => {
     const t = [{ name: 'Bench press (5/3/1)', sets: 0, reps: 0, loadKg: 0, setDetails: [] }];
     expect(programExercises(t, [bench('2026-12-01', [{ reps: 5, loadKg: 100 }])], 'push')).toEqual(t);
+  });
+});
+
+describe('holds shared by two days', () => {
+  it('follow the latest session of either day', () => {
+    const pushA = {
+      id: 'a', date: '2027-01-04', activityTypeId: 'push', activityName: 'Push A', kind: 'strength' as const, swelling: 'none' as const,
+      exercises: [{ ...ISO_LEG_EXTENSION, setDetails: [30, 30, 30, 30].map((loadKg) => ({ reps: 0, loadKg, holdSec: 40 })) }],
+    };
+    const xs = programExercises(PUSH_BBB.template!, [pushA], 'push-bbb', exercisesOnOtherDays(PROGRAM_DAYS, 'push-bbb'));
+    expect(xs[1]).toMatchObject({ name: 'Iso leg extension', sets: 4, loadKg: 30, holdSec: 40 });
   });
 });
