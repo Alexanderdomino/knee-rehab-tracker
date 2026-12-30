@@ -421,7 +421,7 @@ test('pull days A and B: programme templates, targets and quick-dial order', asy
 
   // Pull A: weighted pull-ups (vertical), wide row, rear delts, incline curls, knee raises
   await page.getByRole('button', { name: 'Pull A – pull-ups & RDL', exact: true }).click()
-  await expect(page.getByTestId('exercise-row')).toHaveCount(7)
+  await expect(page.getByTestId('exercise-row')).toHaveCount(9)
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Pull-ups')
   await openOptions(page, 1)
   await expect(page.getByLabel('Exercise 1 uses body weight')).toBeChecked()
@@ -435,8 +435,9 @@ test('pull days A and B: programme templates, targets and quick-dial order', asy
   await expect(page.getByTestId('exercise-row').nth(3).getByTestId('exercise-knee')).toHaveText('Counts as knee load × 0.5')
   await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Reverse fly')
   await expect(page.getByLabel('Exercise 6 name')).toHaveValue('Incline bicep curl')
-  // pull-ups 3 × 6 × 20 = 360 (body weight not set) + row 2,160 + curls 17.5 × 24 = 420
-  await expect(page.getByTestId('form-load')).toHaveText('2,940 kg')
+  await expect(page.getByLabel('Exercise 9 name')).toHaveValue('Bicep machine (seat 5)')
+  // pull-ups 3 × 6 × 20 = 360 (body weight not set) + row 2,160 + curls 17.5 × 24 = 420 + machine curl 2 × 12 × 36 = 864
+  await expect(page.getByTestId('form-load')).toHaveText('3,804 kg')
   await page.getByLabel('Exercise 1 set 2 kg').fill('22.5')
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(page.getByTestId('entry-list')).toContainText('Pull-ups 12, 6 @ 22.5 kg, 6 @ 20 kg, 6 @ 20 kg')

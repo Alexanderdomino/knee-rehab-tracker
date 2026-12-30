@@ -52,8 +52,8 @@ const ex = (name: string, sets: [reps: number, kg: number][], target?: string): 
  *   (Maeo et al. 2021).
  * Weekly fractional sets (direct = 1, synergist = ½):
  *   chest ≈ 19 · side delts ≈ 7.5 · triceps ≈ 15 · lats/upper back ≈ 14 ·
- *   rear delts ≈ 9.5 · biceps ≈ 13 · quads ≈ 14 (8 of them isometric) · hamstrings ≈ 10.5 ·
- *   glutes ≈ 7.5 · calves 3 · abs 3. Lateral raises are 3 sets per push day to
+ *   rear delts ≈ 9.5 · biceps ≈ 15 · quads ≈ 14 (8 of them isometric) · hamstrings ≈ 10.5 ·
+ *   glutes ≈ 7.5 · calves 5 · abs 3. Lateral raises are 3 sets per push day to
  *   keep sessions around 75 minutes; add a 4th set if time allows.
  */
 
@@ -109,7 +109,13 @@ export const PUSH_BBB: ActivityType = {
   ],
 };
 
-/** Pull A: weighted pull-ups + Romanian deadlift, wide row, seated leg curl, rear delts, incline curls. */
+/** Closes Pull A: calves a second time in the week, then machine curls to failure. */
+export const PULL_A_FINISHERS: Exercise[] = [
+  ex('Standing calf raise', [[15, 0], [15, 0]], '2 × 12–15 · pause in the stretch · enter your weight'),
+  ex('Bicep machine (seat 5)', [[12, 36], [12, 36]], '2 × 10–15 to failure · finisher'),
+];
+
+/** Pull A: weighted pull-ups + Romanian deadlift, wide row, seated leg curl, rear delts, incline curls, calves, curl finisher. */
 export const PULL_BACK: ActivityType = {
   id: 'pull',
   name: 'Pull A – pull-ups & RDL',
@@ -123,6 +129,7 @@ export const PULL_BACK: ActivityType = {
     ex('Reverse fly', [[15, 0], [15, 0], [15, 0]], `3 × 12–20 · rear delts · 0–1 ${RIR} · enter your weight`),
     ex('Incline bicep curl', [[9, 17.5], [8, 17.5], [7, 17.5]], `3 × 8–12 · long stretch · 0–1 ${RIR}`),
     ex('Hanging knee raise', [[10, 0], [8, 0], [8, 0]], '3 × 10–15'),
+    ...PULL_A_FINISHERS,
   ],
 };
 

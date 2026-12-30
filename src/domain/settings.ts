@@ -8,8 +8,10 @@ import {
   PULL_BACK,
   PUSH_531,
   ISO_LEG_EXTENSION,
+  PULL_A_FINISHERS,
   PUSH_BBB,
 } from './myProgram';
+import { normalizeExerciseName } from './load';
 import type { ActivityType, Settings, Zone } from './types';
 import { validateWendler } from './wendler';
 
@@ -65,9 +67,10 @@ export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
  * program (see myProgram.ts), 6 = the back (pull) day, 7 = the four-day
  * push / pull programme (Push A, Pull A, Push B, Pull B), 8 = legs added to
  * the programme (quads on push days, hamstrings/glutes on pull days),
- * 9 = isometric leg extensions on Push B too.
+ * 9 = isometric leg extensions on Push B too, 10 = calf raises and a curl
+ * finisher on Pull A.
  */
-export const TYPES_VERSION = 9;
+export const TYPES_VERSION = 10;
 
 const matches = (re: RegExp) => (t: Pick<ActivityType, 'id' | 'name'>) => re.test(t.id) || re.test(t.name);
 const isKite = matches(/kite/i);
@@ -155,7 +158,10 @@ export function migrateActivityTypes(types: ActivityType[], fromVersion: number)
     }
   }
   if (fromVersion < 8) installProgram(out);
-  else if (fromVersion < 9) addIsometrics(out);
+  else {
+    if (fromVersion < 9) addIsometrics(out);
+    if (fromVersion < 10) addPullFinishers(out);
+  }
   return out;
 }
 
@@ -165,6 +171,15 @@ function addIsometrics(out: ActivityType[]) {
   const template = out[i]?.template;
   if (!template?.length || template.some((x) => /iso.*leg ext/i.test(x.name))) return;
   out[i] = { ...out[i], template: [template[0], ISO_LEG_EXTENSION, ...template.slice(1)] };
+}
+
+/** Add the calf raises and the curl finisher to the end of Pull A, unless already there. */
+function addPullFinishers(out: ActivityType[]) {
+  const i = out.findIndex((t) => t.id === PULL_BACK.id);
+  const template = out[i]?.template;
+  if (!template?.length) return;
+  const missing = PULL_A_FINISHERS.filter((f) => !template.some((x) => normalizeExerciseName(x.name) === normalizeExerciseName(f.name)));
+  if (missing.length) out[i] = { ...out[i], template: [...template, ...missing] };
 }
 
 /**
