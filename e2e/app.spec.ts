@@ -345,7 +345,7 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   const banner = page.getByTestId('wendler-banner')
   await expect(banner).toContainText('3s week')
   await expect(banner).toContainText('Training max 121.5 kg')
-  await expect(page.getByTestId('exercise-row')).toHaveCount(7)
+  await expect(page.getByTestId('exercise-row')).toHaveCount(8)
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press (5/3/1)')
   await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Bulgarian split squat')
   await expect(page.getByLabel('Exercise 4 name')).toHaveValue('Iso leg extension')
@@ -388,9 +388,10 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   await expect(banner).toContainText('Boring But Big')
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Bench press (BBB)')
   expect(await kgs(1, 5)).toEqual(['67.5', '67.5', '67.5', '67.5', '67.5'])
-  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Leg press')
-  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Low incline DB press')
-  await expect(page.getByLabel('Exercise 7 name')).toHaveValue('Standing calf raise')
+  await expect(page.getByLabel('Exercise 2 name')).toHaveValue('Iso leg extension')
+  await expect(page.getByLabel('Exercise 3 name')).toHaveValue('Leg press')
+  await expect(page.getByLabel('Exercise 4 name')).toHaveValue('Low incline DB press')
+  await expect(page.getByLabel('Exercise 8 name')).toHaveValue('Standing calf raise')
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(list.getByTestId('entry-row')).toHaveCount(2)
 
@@ -407,9 +408,9 @@ test('5/3/1 push days: prefilled program, AMRAP, auto-advance, BBB and exercise 
   // Stats: everything is training volume; only the leg work is knee load
   await nav(page, 'Stats')
   await expect(page.getByTestId('breakdown-volume')).toBeVisible()
-  // Push B: BBB 3,375 + low incline 576 + pec fly 1,800 + lat raise 288 + pushdown 1,620 = 7,659 (leg press, calves: no weight yet)
-  await expect(page.getByTestId('week-volume').first()).toHaveText('12,485')
-  await expect(page.getByTestId('week-strength').first()).toHaveText('1,200') // knee load: Push A's leg extension
+  // Push B: BBB 3,375 + iso leg extension 1,200 + low incline 576 + pec fly 1,800 + lat raise 288 + pushdown 1,620 = 8,859 (leg press, calves: no weight yet)
+  await expect(page.getByTestId('week-volume').first()).toHaveText('13,685')
+  await expect(page.getByTestId('week-strength').first()).toHaveText('2,400') // knee load: the leg extension on both push days
 })
 
 test('pull days A and B: programme templates, targets and quick-dial order', async ({ page }) => {
@@ -420,7 +421,7 @@ test('pull days A and B: programme templates, targets and quick-dial order', asy
 
   // Pull A: weighted pull-ups (vertical), wide row, rear delts, incline curls, knee raises
   await page.getByRole('button', { name: 'Pull A – pull-ups & RDL', exact: true }).click()
-  await expect(page.getByTestId('exercise-row')).toHaveCount(7)
+  await expect(page.getByTestId('exercise-row')).toHaveCount(8)
   await expect(page.getByLabel('Exercise 1 name')).toHaveValue('Pull-ups')
   await openOptions(page, 1)
   await expect(page.getByLabel('Exercise 1 uses body weight')).toBeChecked()
@@ -434,8 +435,9 @@ test('pull days A and B: programme templates, targets and quick-dial order', asy
   await expect(page.getByTestId('exercise-row').nth(3).getByTestId('exercise-knee')).toHaveText('Counts as knee load × 0.5')
   await expect(page.getByLabel('Exercise 5 name')).toHaveValue('Reverse fly')
   await expect(page.getByLabel('Exercise 6 name')).toHaveValue('Incline bicep curl')
-  // pull-ups 3 × 6 × 20 = 360 (body weight not set) + row 2,160 + curls 17.5 × 24 = 420
-  await expect(page.getByTestId('form-load')).toHaveText('2,940 kg')
+  await expect(page.getByLabel('Exercise 8 name')).toHaveValue('Bicep machine (seat 5)')
+  // pull-ups 3 × 6 × 20 = 360 (body weight not set) + row 2,160 + curls 17.5 × 24 = 420 + machine curl 2 × 12 × 36 = 864
+  await expect(page.getByTestId('form-load')).toHaveText('3,804 kg')
   await page.getByLabel('Exercise 1 set 2 kg').fill('22.5')
   await page.getByRole('button', { name: 'Save session' }).click()
   await expect(page.getByTestId('entry-list')).toContainText('Pull-ups 12, 6 @ 22.5 kg, 6 @ 20 kg, 6 @ 20 kg')
@@ -478,13 +480,13 @@ test('live workout: tick sets off, leave and come back, save once at the end', a
   // One tap from Today
   await page.getByRole('button', { name: 'Start Push A', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Push A', exact: true })).toBeVisible()
-  await expect(page.getByTestId('live-exercise')).toHaveCount(7)
+  await expect(page.getByTestId('live-exercise')).toHaveCount(8)
 
   // Only the exercise you're on is open. Finishing it opens the next one.
   await expect(page.getByTestId('live-set')).toHaveCount(4)
   await page.getByLabel('Bench press (5/3/1) set 3 reps').fill('6')
   for (const n of [1, 2, 3, 4]) await page.getByRole('button', { name: `Bench press (5/3/1) set ${n} done` }).click()
-  await expect(page.getByRole('button', { name: 'Finish (4/23)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Finish (4/25)' })).toBeVisible()
   await expect(page.getByTestId('rest-timer')).toHaveText(/^0:\d\d$/)
 
   // A new weight is typed once and carries over to the remaining sets
@@ -497,13 +499,13 @@ test('live workout: tick sets off, leave and come back, save once at the end', a
   await expect(list).toHaveCount(0)
   await page.reload()
   const bar = page.getByTestId('workout-bar')
-  await expect(bar).toContainText('5/23 sets')
+  await expect(bar).toContainText('5/25 sets')
   await nav(page, 'History')
   await bar.click()
   await expect(page.getByLabel('Bulgarian split squat set 2 kg')).toHaveValue('10')
 
   // Finish: only the ticked sets, and the 5/3/1 program moves on
-  await page.getByRole('button', { name: 'Finish (5/23)' }).click()
+  await page.getByRole('button', { name: 'Finish (5/25)' }).click()
   await page.getByRole('radio', { name: 'Pain during 1', exact: true }).click()
   await page.getByRole('button', { name: 'Save the 5 ticked sets' }).click()
   await expect(page.getByText('next 5/3/1: 5/3/1 week')).toBeVisible()
@@ -520,7 +522,7 @@ test('live workout: save part of it, continue with the rest of the plan, and dis
   await page.getByRole('button', { name: 'Start Push A', exact: true }).click()
   for (const n of [1, 2, 3, 4]) await page.getByRole('button', { name: `Bench press (5/3/1) set ${n} done` }).click()
   await page.getByRole('button', { name: 'Bulgarian split squat set 1 done' }).click()
-  await page.getByRole('button', { name: 'Finish (5/23)' }).click()
+  await page.getByRole('button', { name: 'Finish (5/25)' }).click()
   await page.getByRole('button', { name: 'Save the 5 ticked sets' }).click()
   await expect(page.getByText('next 5/3/1: 5/3/1 week')).toBeVisible()
 
@@ -530,10 +532,10 @@ test('live workout: save part of it, continue with the rest of the plan, and dis
     await page.getByRole('button', { name: 'Continue workout' }).click()
   }
   await resume()
-  await expect(page.getByTestId('live-exercise')).toHaveCount(7)
-  await expect(page.getByRole('button', { name: 'Finish (5/23)' })).toBeVisible()
+  await expect(page.getByTestId('live-exercise')).toHaveCount(8)
+  await expect(page.getByRole('button', { name: 'Finish (5/25)' })).toBeVisible()
   await page.getByRole('button', { name: 'Bulgarian split squat set 2 done' }).click()
-  await page.getByRole('button', { name: 'Finish (6/23)' }).click()
+  await page.getByRole('button', { name: 'Finish (6/25)' }).click()
   await page.getByRole('button', { name: 'Save the 6 ticked sets' }).click()
 
   // Updated in place, not logged twice, and 5/3/1 moved on only once

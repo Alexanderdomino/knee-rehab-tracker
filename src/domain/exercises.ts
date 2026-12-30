@@ -113,7 +113,9 @@ export function programExercises(
   return template.map((t) => {
     const planned = exerciseSets(t);
     const key = normalizeExerciseName(t.name);
-    const last = sameDay.get(key) ?? (sharedNames.has(key) ? undefined : anyDay.get(key));
+    // A hold is the same prescription on every day it appears, so it follows the latest session of any day.
+    const isHold = planned.some((s) => !!s.holdSec);
+    const last = isHold ? anyDay.get(key) : (sameDay.get(key) ?? (sharedNames.has(key) ? undefined : anyDay.get(key)));
     if (!last?.length || !planned.length) return t;
     const sets = planned.map((_, i) => {
       const l = last[Math.min(i, last.length - 1)];
