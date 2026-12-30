@@ -74,6 +74,12 @@ const hold = (name: string, sets: number, sec: number, kg: number, target: strin
 /** Heavy isometrics for the quad tendon, on both push days. */
 export const ISO_LEG_EXTENSION = hold('Iso leg extension', 4, 45, 20, `4 × 30–45 s holds · ${KNEE}`);
 
+/** Closes Push A, so calves are trained on both push days (every other session). */
+export const PUSH_A_CALVES = ex('Standing calf raise', [[15, 0], [15, 0]], '2 × 12–15 · pause in the stretch · enter your weight');
+
+/** Closes Pull A: machine curls to failure. */
+export const PULL_A_CURLS = ex('Bicep machine (seat 5)', [[12, 36], [12, 36]], '2 × 10–15 to failure · finisher');
+
 /** Push A: 5/3/1 bench + quads, shoulders, lengthened triceps. */
 export const PUSH_531: ActivityType = {
   id: 'push',
@@ -88,6 +94,7 @@ export const PUSH_531: ActivityType = {
     ex('Partial rep dips', [[12, 0], [13, 0], [12, 0]], `3 × 10–15 · bottom half · 0–1 ${RIR}`),
     ex('Lat raise', [[7, 12], [7, 12], [7, 12]], `3 × 10–20 · 0–1 ${RIR}`),
     ex('Overhead triceps extension', [[12, 36], [12, 36], [12, 36]], `3 × 10–15 · deep stretch · 1 ${RIR}`),
+    PUSH_A_CALVES,
   ],
 };
 
@@ -109,13 +116,7 @@ export const PUSH_BBB: ActivityType = {
   ],
 };
 
-/** Closes Pull A: calves a second time in the week, then machine curls to failure. */
-export const PULL_A_FINISHERS: Exercise[] = [
-  ex('Standing calf raise', [[15, 0], [15, 0]], '2 × 12–15 · pause in the stretch · enter your weight'),
-  ex('Bicep machine (seat 5)', [[12, 36], [12, 36]], '2 × 10–15 to failure · finisher'),
-];
-
-/** Pull A: weighted pull-ups + Romanian deadlift, wide row, seated leg curl, rear delts, incline curls, calves, curl finisher. */
+/** Pull A: weighted pull-ups + Romanian deadlift, wide row, seated leg curl, rear delts, incline curls, curl finisher. */
 export const PULL_BACK: ActivityType = {
   id: 'pull',
   name: 'Pull A – pull-ups & RDL',
@@ -129,7 +130,7 @@ export const PULL_BACK: ActivityType = {
     ex('Reverse fly', [[15, 0], [15, 0], [15, 0]], `3 × 12–20 · rear delts · 0–1 ${RIR} · enter your weight`),
     ex('Incline bicep curl', [[9, 17.5], [8, 17.5], [7, 17.5]], `3 × 8–12 · long stretch · 0–1 ${RIR}`),
     ex('Hanging knee raise', [[10, 0], [8, 0], [8, 0]], '3 × 10–15'),
-    ...PULL_A_FINISHERS,
+    PULL_A_CURLS,
   ],
 };
 

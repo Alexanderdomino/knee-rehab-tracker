@@ -129,7 +129,7 @@ describe('withDefaults migration of stored settings', () => {
     const byId = (id: string) => s.activityTypes.find((t) => t.id === id)!;
     expect(byId('push').template?.map((x) => x.name)).toEqual([
       'Bench press (5/3/1)', 'Bulgarian split squat', 'Seated DB shoulder press', 'Iso leg extension', 'Partial rep dips', 'Lat raise',
-      'Overhead triceps extension',
+      'Overhead triceps extension', 'Standing calf raise',
     ]);
     expect(byId('push-bbb').template?.[3]).toMatchObject({ name: 'Low incline DB press', target: '3 × 8–12 · 1–2 reps in reserve' });
     expect(byId('push').template?.[3].setDetails?.[0]).toEqual({ reps: 0, loadKg: 20, holdSec: 45 });
@@ -152,12 +152,14 @@ describe('withDefaults migration of stored settings', () => {
     expect(withDefaults({ activityTypes: s.activityTypes, typesVersion: 8 }).activityTypes).toEqual(s.activityTypes);
   });
 
-  it('a list saved at version 9 gets calves and the curl finisher at the end of Pull A once', () => {
-    const v9 = DEFAULT_ACTIVITY_TYPES.map((t) => (t.id === 'pull' ? { ...t, template: t.template!.slice(0, 7) } : t));
+  it('a list saved at version 9 gets calves at the end of Push A and the curl finisher at the end of Pull A, once', () => {
+    const v9 = DEFAULT_ACTIVITY_TYPES.map((t) => (t.id === 'push' || t.id === 'pull' ? { ...t, template: t.template!.slice(0, 7) } : t));
     const s = withDefaults({ activityTypes: v9, typesVersion: 9 });
-    const names = s.activityTypes.find((t) => t.id === 'pull')!.template!.map((x) => x.name);
-    expect(names.slice(6)).toEqual(['Hanging knee raise', 'Standing calf raise', 'Bicep machine (seat 5)']);
-    expect(s.activityTypes.filter((t) => t.id !== 'pull')).toEqual(v9.filter((t) => t.id !== 'pull'));
+    const tail = (id: string) => s.activityTypes.find((t) => t.id === id)!.template!.slice(6).map((x) => x.name);
+    expect(tail('push')).toEqual(['Overhead triceps extension', 'Standing calf raise']);
+    expect(tail('pull')).toEqual(['Hanging knee raise', 'Bicep machine (seat 5)']);
+    const others = (types: typeof v9) => types.filter((t) => t.id !== 'push' && t.id !== 'pull');
+    expect(others(s.activityTypes)).toEqual(others(v9));
     expect(withDefaults({ activityTypes: s.activityTypes, typesVersion: 9 }).activityTypes).toEqual(s.activityTypes);
   });
 
@@ -170,7 +172,7 @@ describe('withDefaults migration of stored settings', () => {
     const s = withDefaults({ activityTypes: v5, typesVersion: 5, bodyweightExercises: ['Partial rep dips'] });
     expect(s.activityTypes.map((t) => t.name)).toEqual(['Push A – 5/3/1 bench & quads', 'Pull A – pull-ups & RDL', 'Push B – BBB bench & quads', 'Pull B – rows & glutes']);
     expect(s.activityTypes[1].template?.map((x) => x.name)).toEqual([
-      'Pull-ups', 'Romanian deadlift', 'Wide grip row', 'Seated leg curl', 'Reverse fly', 'Incline bicep curl', 'Hanging knee raise', 'Standing calf raise', 'Bicep machine (seat 5)',
+      'Pull-ups', 'Romanian deadlift', 'Wide grip row', 'Seated leg curl', 'Reverse fly', 'Incline bicep curl', 'Hanging knee raise', 'Bicep machine (seat 5)',
     ]);
     expect(s.activityTypes[1].template?.[0].setDetails).toEqual([
       { reps: 12, loadKg: 0, holdSec: null },
@@ -185,7 +187,7 @@ describe('withDefaults migration of stored settings', () => {
   it('a renamed pull day keeps its name and gets the template; a missing one is added after the push days', () => {
     const renamed = withDefaults({ activityTypes: [{ id: 'pull', name: 'Back', kind: 'strength' as const, kneeFactor: 0.3 }], typesVersion: 5 });
     expect(renamed.activityTypes[0]).toMatchObject({ name: 'Back', kneeFactor: 0.3 });
-    expect(renamed.activityTypes[0].template).toHaveLength(9);
+    expect(renamed.activityTypes[0].template).toHaveLength(8);
     const missing = withDefaults({
       activityTypes: [
         { id: 'push', name: 'Push 1 – 5/3/1 bench', kind: 'strength' as const, kneeFactor: 0 },
@@ -202,7 +204,7 @@ describe('withDefaults migration of stored settings', () => {
     const mine = { ...DEFAULT_SETTINGS.wendler!, oneRepMax: 140, week: 3 as const };
     const s = withDefaults({ activityTypes: v4, typesVersion: 4, wendler: mine, bodyweightExercises: ['partial rep dips'] });
     expect(s.activityTypes[0]).toMatchObject({ name: 'Push A' });
-    expect(s.activityTypes[0].template).toHaveLength(7);
+    expect(s.activityTypes[0].template).toHaveLength(8);
     expect(s.wendler).toMatchObject({ oneRepMax: 140, week: 3 });
     expect(s.bodyweightExercises).toEqual(['partial rep dips', 'Pull-ups', 'Bulgarian split squat']);
   });

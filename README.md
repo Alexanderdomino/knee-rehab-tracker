@@ -136,8 +136,8 @@ There's no effort rating (RPE) to fill in. Load is measured from what you did, a
 
   | Day | Exercises (sets × reps) |
   | --- | --- |
-  | Push A | Bench 5/3/1 + back-off · Bulgarian split squat 3 × 8–12 · seated DB shoulder press 3 × 6–10 · iso leg extension 4 × 30–45 s · partial (bottom-half) dips 3 × 10–15 · lat raise 3 × 10–20 · overhead triceps extension 3 × 10–15 |
-  | Pull A | Pull-ups 1 × 10–12 BW + 3 × 5–8 weighted · Romanian deadlift 3 × 6–10 · wide grip row 3 × 8–12 · seated leg curl 3 × 10–15 · reverse fly 3 × 12–20 · incline bicep curl 3 × 8–12 · hanging knee raise 3 × 10–15 · standing calf raise 2 × 12–15 · bicep machine 2 × 10–15 to failure |
+  | Push A | Bench 5/3/1 + back-off · Bulgarian split squat 3 × 8–12 · seated DB shoulder press 3 × 6–10 · iso leg extension 4 × 30–45 s · partial (bottom-half) dips 3 × 10–15 · lat raise 3 × 10–20 · overhead triceps extension 3 × 10–15 · standing calf raise 2 × 12–15 |
+  | Pull A | Pull-ups 1 × 10–12 BW + 3 × 5–8 weighted · Romanian deadlift 3 × 6–10 · wide grip row 3 × 8–12 · seated leg curl 3 × 10–15 · reverse fly 3 × 12–20 · incline bicep curl 3 × 8–12 · hanging knee raise 3 × 10–15 · bicep machine 2 × 10–15 to failure |
   | Push B | Bench BBB 5 × 10 · iso leg extension 4 × 30–45 s · leg press 3 × 10–15 · low incline DB press 3 × 8–12 · pec fly 3 × 10–15 · lat raise 3 × 10–20 · straight bar pushdown 3 × 10–15 · standing calf raise 3 × 10–15 |
   | Pull B | Single-arm lat row 4 × 8–12 · hip thrust 3 × 8–12 · pull-ups 3 × 8–12 BW · seated leg curl 3 × 10–15 · reverse fly 3 × 12–20 · bicep machine 3 × 8–12 |
 

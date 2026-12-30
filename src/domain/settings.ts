@@ -8,7 +8,8 @@ import {
   PULL_BACK,
   PUSH_531,
   ISO_LEG_EXTENSION,
-  PULL_A_FINISHERS,
+  PULL_A_CURLS,
+  PUSH_A_CALVES,
   PUSH_BBB,
 } from './myProgram';
 import { normalizeExerciseName } from './load';
@@ -67,8 +68,8 @@ export const DEFAULT_ACTIVITY_TYPES: ActivityType[] = [
  * program (see myProgram.ts), 6 = the back (pull) day, 7 = the four-day
  * push / pull programme (Push A, Pull A, Push B, Pull B), 8 = legs added to
  * the programme (quads on push days, hamstrings/glutes on pull days),
- * 9 = isometric leg extensions on Push B too, 10 = calf raises and a curl
- * finisher on Pull A.
+ * 9 = isometric leg extensions on Push B too, 10 = calf raises on
+ * Push A and a curl finisher on Pull A.
  */
 export const TYPES_VERSION = 10;
 
@@ -160,7 +161,7 @@ export function migrateActivityTypes(types: ActivityType[], fromVersion: number)
   if (fromVersion < 8) installProgram(out);
   else {
     if (fromVersion < 9) addIsometrics(out);
-    if (fromVersion < 10) addPullFinishers(out);
+    if (fromVersion < 10) addFinishers(out);
   }
   return out;
 }
@@ -173,13 +174,15 @@ function addIsometrics(out: ActivityType[]) {
   out[i] = { ...out[i], template: [template[0], ISO_LEG_EXTENSION, ...template.slice(1)] };
 }
 
-/** Add the calf raises and the curl finisher to the end of Pull A, unless already there. */
-function addPullFinishers(out: ActivityType[]) {
-  const i = out.findIndex((t) => t.id === PULL_BACK.id);
-  const template = out[i]?.template;
-  if (!template?.length) return;
-  const missing = PULL_A_FINISHERS.filter((f) => !template.some((x) => normalizeExerciseName(x.name) === normalizeExerciseName(f.name)));
-  if (missing.length) out[i] = { ...out[i], template: [...template, ...missing] };
+/** Close Push A with calf raises and Pull A with the curl finisher, unless already there. */
+function addFinishers(out: ActivityType[]) {
+  for (const [day, finisher] of [[PUSH_531, PUSH_A_CALVES], [PULL_BACK, PULL_A_CURLS]] as const) {
+    const i = out.findIndex((t) => t.id === day.id);
+    const template = out[i]?.template;
+    if (!template?.length) continue;
+    const key = normalizeExerciseName(finisher.name);
+    if (!template.some((x) => normalizeExerciseName(x.name) === key)) out[i] = { ...out[i], template: [...template, finisher] };
+  }
 }
 
 /**

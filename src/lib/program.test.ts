@@ -35,7 +35,7 @@ describe('programme', () => {
   it('starts a workout with the 5/3/1 sets filled in and nothing ticked', () => {
     const w = newWorkout(types.find((t) => t.id === 'push')!, [], DEFAULT_SETTINGS, '2027-01-04', 5)
     expect(w).toMatchObject({ activityTypeId: 'push', date: '2027-01-04', startedAt: 5, lastSetAt: null })
-    expect(w.exercises).toHaveLength(7)
+    expect(w.exercises).toHaveLength(8)
     expect(w.exercises[0].sets.map((s) => s.loadKg)).toEqual(['85', '97.5', '110', '97.5'])
     expect(w.exercises.flatMap((x) => x.sets).some((s) => s.done)).toBe(false)
   })
@@ -55,7 +55,7 @@ describe('programme', () => {
     expect(xs.slice(3).flatMap((x) => x.sets).some((s) => s.done)).toBe(false)
     // Saving straight away again changes nothing
     const again = { ...w, exercises: xs }
-    expect(progress(again)).toEqual({ done: 8, total: 23 })
+    expect(progress(again)).toEqual({ done: 8, total: 25 })
     expect(draftsToExercises(exercisesToSave(again, 'ticked'))).toEqual(e.exercises)
   })
 
